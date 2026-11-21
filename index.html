@@ -516,7 +516,8 @@ html,body{background:var(--ub-bg)!important}
             <th title="Lucro / Faturamento">Margem</th>
             <th title="Retorno sobre investimento">ROI</th>
             <th title="IC = InitiateCheckout direto do pixel do Meta (actions). Fallback: clique no botão da VSL (VTurb)">IC</th>
-            <th title="Custo por IC (gasto / IC da VTurb)">CPI</th>
+            <th title="ICq = IC Qualificado = AddPaymentInfo do pixel do Meta (dados de pagamento/cartão inseridos)">ICq</th>
+            <th title="Custo por IC (gasto / IC)">CPI</th>
             <th title="Conversão Checkout = Vendas / IC">CC</th>
             <th title="Cliques no link (Meta)">Clique no Link</th>
             <th title="Custo por clique no link">CPC</th>
@@ -535,7 +536,7 @@ html,body{background:var(--ub-bg)!important}
             <th>Aplicar</th>
           </tr>
         </thead>
-        <tbody id="cboTbody"><tr><td colspan="30" class="ld"><span class="spin"></span> Carregando campanhas&hellip;</td></tr></tbody>
+        <tbody id="cboTbody"><tr><td colspan="31" class="ld"><span class="spin"></span> Carregando campanhas&hellip;</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -813,6 +814,15 @@ html,body{background:var(--ub-bg)!important}
   function metaIC(actions) {
     if (!Array.isArray(actions)) return 0;
     var pref = ['omni_initiated_checkout','initiate_checkout','offsite_conversion.fb_pixel_initiate_checkout'];
+    for (var ti=0; ti<pref.length; ti++) { for (var ai=0; ai<actions.length; ai++) { if (actions[ai] && actions[ai].action_type===pref[ti]) return parseInt(actions[ai].value)||0; } }
+    return 0;
+  }
+  /* ICq (IC Qualificado) = AddPaymentInfo do pixel do Meta — dispara quando a pessoa insere os DADOS DE
+     PAGAMENTO (cartão) na página de pagamento. Lido DIRETO do Meta (actions), sem RedTrack. 'omni_add_payment_info'
+     é o consolidado (web+app). */
+  function metaICQ(actions) {
+    if (!Array.isArray(actions)) return 0;
+    var pref = ['omni_add_payment_info','add_payment_info','offsite_conversion.fb_pixel_add_payment_info'];
     for (var ti=0; ti<pref.length; ti++) { for (var ai=0; ai<actions.length; ai++) { if (actions[ai] && actions[ai].action_type===pref[ti]) return parseInt(actions[ai].value)||0; } }
     return 0;
   }
@@ -1874,7 +1884,7 @@ html,body{background:var(--ub-bg)!important}
     cboLoading = true;
     var spinEl = document.getElementById('spinCBO');
     if (spinEl) spinEl.style.display = 'inline-block';
-    document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld"><span class="spin"></span>Buscando contas ativas...</td></tr>';
+    document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld"><span class="spin"></span>Buscando contas ativas...</td></tr>';
     var map = {};
     var chain = fetchFxLive().catch(function(){}); /* puxa a cotacao USD/BRL ao vivo ANTES de converter os custos */
     tks.forEach(function(tk) {
@@ -1892,8 +1902,8 @@ html,body{background:var(--ub-bg)!important}
         var sp = 0; try { sp = (a.insights && a.insights.data && a.insights.data[0]) ? (parseFloat(a.insights.data[0].spend) || 0) : 0; } catch(e){}
         a._sp7d = sp; return (sp > 0 || a.account_status === 1) && acctAllowed(a); /* conta c/ gasto 7d OU ATIVA (p/ pegar campanha ativa de conta nova/parada que não gastou ainda) */
       });
-      if (!accounts.length) { document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld" style="color:#cf222e">Nenhuma conta ativa ou com gasto nos ultimos 7 dias.</td></tr>'; if (spinEl) spinEl.style.display='none'; var _s1=document.getElementById('spinResumo'); if(_s1)_s1.style.display='none'; cboLoading=false; cboLoaded=true; if(curTab==='resumo') renderResumo(); return; }
-      document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld"><span class="spin"></span>Buscando campanhas CBO em '+accounts.length+' contas...</td></tr>';
+      if (!accounts.length) { document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld" style="color:#cf222e">Nenhuma conta ativa ou com gasto nos ultimos 7 dias.</td></tr>'; if (spinEl) spinEl.style.display='none'; var _s1=document.getElementById('spinResumo'); if(_s1)_s1.style.display='none'; cboLoading=false; cboLoaded=true; if(curTab==='resumo') renderResumo(); return; }
+      document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld"><span class="spin"></span>Buscando campanhas CBO em '+accounts.length+' contas...</td></tr>';
       var camps = [];
       var idx = 0;
       function nextBatch() {
@@ -1943,7 +1953,7 @@ html,body{background:var(--ub-bg)!important}
       }
       return nextBatch();
     }).catch(function(e) {
-      document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld" style="color:#cf222e">Erro: '+(e&&e.message?e.message:'desconhecido')+'</td></tr>';
+      document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld" style="color:#cf222e">Erro: '+(e&&e.message?e.message:'desconhecido')+'</td></tr>';
       if (spinEl) spinEl.style.display='none';
       var _s2=document.getElementById('spinResumo'); if(_s2)_s2.style.display='none';
       cboLoading=false; cboLoaded=true; if(curTab==='resumo') renderResumo();
@@ -1952,7 +1962,7 @@ html,body{background:var(--ub-bg)!important}
 
   function fetchCBOSpend(camps) {
     if (!camps.length) {
-      document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld">Nenhuma campanha CBO encontrada nas contas ativas.</td></tr>';
+      document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld">Nenhuma campanha CBO encontrada nas contas ativas.</td></tr>';
       var spinEl = document.getElementById('spinCBO'); if (spinEl) spinEl.style.display='none';
       var _s3=document.getElementById('spinResumo'); if(_s3)_s3.style.display='none';
       cboLoading=false; cboLoaded=true; if(curTab==='resumo') renderResumo();
@@ -1978,7 +1988,7 @@ html,body{background:var(--ub-bg)!important}
        so as horas que caem no dia do Brasil (senao a Meta le o time_range no fuso da conta e desalinha). */
     var singleDay = (_pd && _pd.since === _pd.until) ? _pd.since : null;
     var hourlyWide = singleDay ? encodeURIComponent(JSON.stringify({ since: shiftDay(singleDay, -1), until: shiftDay(singleDay, 1) })) : null;
-    document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld"><span class="spin"></span>Carregando metricas de '+camps.length+' campanhas CBO ('+periodLabel()+')...</td></tr>';
+    document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld"><span class="spin"></span>Carregando metricas de '+camps.length+' campanhas CBO ('+periodLabel()+')...</td></tr>';
     /* ===== OTIMIZACAO RATE LIMIT (level=campaign por CONTA) =====
        Em vez de 4 chamadas POR CAMPANHA, puxa por CONTA: gasto do periodo + gasto vitalicio + conjuntos +
        anuncios TODOS no nivel da conta (level=campaign / campaign_id), 1 chamada de cada por conta (paginada).
@@ -2035,6 +2045,7 @@ html,body{background:var(--ub-bg)!important}
             c._impr = lr ? (parseInt(lr.impressions) || 0) : 0;
             c._freq = lr ? (parseFloat(lr.frequency) || 0) : 0;
             c._icMeta = lr ? metaIC(lr.actions) : 0;
+            c._icqMeta = lr ? metaICQ(lr.actions) : 0;
           } else if (useHourly) {
             var agg = periodMap[c.id] || { spend:0, clicks:0, linkClicks:0, impressions:0 };
             c._periodSpend = agg.spend; c._clicks = agg.clicks; c._linkClicks = agg.linkClicks;
@@ -2042,7 +2053,7 @@ html,body{background:var(--ub-bg)!important}
             c._ctr = agg.impressions > 0 ? (agg.linkClicks / agg.impressions * 100) : 0;
             c._impr = agg.impressions || 0;
             c._freq = 0;
-            c._icMeta = 0; /* breakdown por hora não traz actions — IC fica sem fonte nesse caso raro (conta fora de UTC-3 em 1 dia) */
+            c._icMeta = 0; c._icqMeta = 0; /* breakdown por hora não traz actions — IC/ICq ficam sem fonte nesse caso raro (conta fora de UTC-3 em 1 dia) */
           } else {
             var p = periodMap[c.id];
             c._periodSpend = p ? (parseFloat(p.spend) || 0) : 0;
@@ -2053,6 +2064,7 @@ html,body{background:var(--ub-bg)!important}
             c._impr = p ? (parseInt(p.impressions) || 0) : 0;
             c._freq = p ? (parseFloat(p.frequency) || 0) : 0;
             c._icMeta = p ? metaIC(p.actions) : 0;
+            c._icqMeta = p ? metaICQ(p.actions) : 0;
           }
           var adsets = adsetsByCid[c.id] || [];
           var ads = adsByCid[c.id] || [];
@@ -3037,7 +3049,7 @@ html,body{background:var(--ub-bg)!important}
     /* Barra de diagnostico do RedTrack/Humor OCULTA (a pedido) — fica sempre escondida. */
     var diagEl = document.getElementById('rtDiag');
     if (diagEl) diagEl.style.display = 'none';
-    if (!cboData.length) { document.getElementById('cboTbody').innerHTML = '<tr><td colspan="30" class="ld">Nenhuma campanha CBO encontrada.</td></tr>'; return; }
+    if (!cboData.length) { document.getElementById('cboTbody').innerHTML = '<tr><td colspan="31" class="ld">Nenhuma campanha CBO encontrada.</td></tr>'; return; }
     sortCBO();
     var arrow = cboSort.dir === 'asc' ? ' &#9650;' : ' &#9660;';
     var thV = document.getElementById('thVendas'); if (thV) thV.innerHTML = 'Vendas' + (cboSort.key==='sales'?arrow:' &#8645;');
@@ -3089,6 +3101,8 @@ html,body{background:var(--ub-bg)!important}
       /* IC = InitiateCheckout DIRETO do pixel do Meta (camp._icMeta, do campo actions). Fonte autoritativa.
          Só cai pro VTurb (_conv.ic) se o Meta não tiver IC (pixel sem o evento InitiateCheckout). */
       var ics = (camp._icMeta||0) > 0 ? (camp._icMeta||0) : ((hasC && camp._conv) ? (camp._conv.ic||0) : 0);
+      /* ICq = AddPaymentInfo (dados de pagamento inseridos) direto do pixel do Meta. Só Meta (sem fallback VTurb). */
+      var icqs = camp._icqMeta || 0;
       var fatNum = campFat(camp), roasNum = sp > 0 ? fatNum/sp : 0, lucroNum = fatNum - sp;
       var pct = function(n,d){ return (d>0) ? (n/d*100).toFixed(1).replace('.',',')+'%' : '---'; };
       /* ── Tooltip estilizado com a HORA de cada venda (fuso BR) ──
@@ -3142,13 +3156,14 @@ html,body{background:var(--ub-bg)!important}
         }
       }
       var sem = '<span style="color:#656d76;font-size:11px">sem token</span>';
-      var utmVendas, utmCPA, utmIC, utmCPI, pcrTxt, convTxt, iccrTxt, fatTxt, lucroTxt, roasTxt, sugTxt;
+      var utmVendas, utmCPA, utmIC, utmICQ, utmCPI, pcrTxt, convTxt, iccrTxt, fatTxt, lucroTxt, roasTxt, sugTxt;
       if (!hasC) {
-        utmVendas=utmCPA=utmIC=utmCPI=pcrTxt=convTxt=iccrTxt=fatTxt=lucroTxt=roasTxt=sem; sugTxt='---';
+        utmVendas=utmCPA=utmIC=utmICQ=utmCPI=pcrTxt=convTxt=iccrTxt=fatTxt=lucroTxt=roasTxt=sem; sugTxt='---';
       } else {
         utmVendas = sales > 0 ? sales : '0';
         utmCPA = (sales > 0 && sp > 0) ? fmtUSD(sp / sales) : '---';
         utmIC = ics > 0 ? ics : '0';
+        utmICQ = icqs > 0 ? icqs : '0';
         utmCPI = (ics > 0 && sp > 0) ? fmtUSD(sp / ics) : '---';
         pcrTxt = pct(sales, clk); convTxt = pct(sales, ics); iccrTxt = pct(ics, clk);
         fatTxt = fatNum > 0 ? fmtUSD(fatNum) : '---';
@@ -3259,9 +3274,11 @@ html,body{background:var(--ub-bg)!important}
         '<td style="font-size:12px">'+margemTxt+'</td>' +
         /* 15 ROI */
         '<td style="font-size:12px">'+roiTxt+'</td>' +
-        /* 16 IC */
+        /* 13 IC */
         '<td style="font-size:12px">'+utmIC+'</td>' +
-        /* 17 CPI */
+        /* 14 ICq (AddToCart Meta) */
+        '<td style="font-size:12px">'+utmICQ+'</td>' +
+        /* 15 CPI */
         '<td style="font-size:12px">'+utmCPI+'</td>' +
         /* 18 CC */
         '<td style="font-size:12px">'+convTxt+'</td>' +
@@ -3533,15 +3550,16 @@ html,body{background:var(--ub-bg)!important}
   /* Linha de TOTAIS da aba CBO. Soma SO a lista passada -> respeita o filtro (Ativas/Pausadas/busca...). */
   function cboTotalsHtml(list) {
     var hasC = hasConv();
-    var T = { lb:0, spent:0, rem:0, sp:0, clk:0, lclk:0, impr:0, sales:0, ics:0, fat:0, lucro:0 };
+    var T = { lb:0, spent:0, rem:0, sp:0, clk:0, lclk:0, impr:0, sales:0, ics:0, icqs:0, fat:0, lucro:0 };
     (list || []).forEach(function(c) {
       var lbv = parseFloat(c.lifetime_budget)/100 || 0;
       var spentv = c._spend || 0;
       T.lb += lbv; T.spent += spentv; T.rem += (lbv - spentv);
       T.sp += c._periodSpend || 0; T.clk += c._clicks || 0; T.lclk += c._linkClicks || 0; T.impr += c._impr || 0;
       var sv = (hasC && c._conv) ? (c._conv.sales||0) : 0;
-      var iv = (hasC && c._conv) ? (c._conv.ic||0) : 0;
-      T.sales += sv; T.ics += iv; var fv = campFat(c); T.fat += fv; T.lucro += (fv - (c._periodSpend||0));
+      /* IC total = mesma lógica da linha: prefere Meta (_icMeta), fallback VTurb/HW (_conv.ic). ICq = AddToCart Meta. */
+      var iv = (c._icMeta||0) > 0 ? (c._icMeta||0) : ((hasC && c._conv) ? (c._conv.ic||0) : 0);
+      T.sales += sv; T.ics += iv; T.icqs += (c._icqMeta||0); var fv = campFat(c); T.fat += fv; T.lucro += (fv - (c._periodSpend||0));
     });
     var tPct = function(nn,dd){ return dd>0 ? (nn/dd*100).toFixed(1).replace('.',',')+'%' : '---'; };
     var tCPC = T.lclk>0 ? fmtUSD(T.sp/T.lclk) : '---';
@@ -3568,6 +3586,7 @@ html,body{background:var(--ub-bg)!important}
       '<td>'+(hasC&&T.fat>0?tMarg.toFixed(1).replace('.',',')+'%':'---')+'</td>' +
       '<td>'+(hasC&&tRoas>0?tRoas.toFixed(2).replace('.',','):'---')+'</td>' +
       '<td>'+(hasC?T.ics:'---')+'</td>' +
+      '<td>'+(hasC?T.icqs:'---')+'</td>' +
       '<td>'+(hasC?tCPI:'---')+'</td>' +
       '<td>'+(hasC?tPct(T.sales,T.ics):'---')+'</td>' +
       '<td>'+(T.lclk>0?T.lclk.toLocaleString('pt-BR'):'---')+'</td>' +
@@ -3939,7 +3958,7 @@ html,body{background:var(--ub-bg)!important}
     if (arrow) arrow.textContent = '▴';
     var det = document.createElement('tr');
     det.setAttribute('data-detfor', i); det.className = 'cbo-det-row';
-    det.innerHTML = '<td colspan="30" style="background:#f6f8fa;padding:10px 14px;border-bottom:2px solid #d0d7de">'
+    det.innerHTML = '<td colspan="31" style="background:#f6f8fa;padding:10px 14px;border-bottom:2px solid #d0d7de">'
       + '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">'
       +   '<button class="pill on" data-detmode="ad" data-i="'+i+'">Por anúncio</button>'
       +   '<button class="pill" data-detmode="country" data-i="'+i+'">Por país</button>'
@@ -5551,23 +5570,24 @@ html,body{background:var(--ub-bg)!important}
     {i:11,k:'margem',l:'Margem'},
     {i:12,k:'roi',l:'ROI'},
     {i:13,k:'ic',l:'IC'},
-    {i:14,k:'cpi',l:'CPI'},
-    {i:15,k:'cc',l:'CC'},
-    {i:16,k:'cliquelink',l:'Clique no Link'},
-    {i:17,k:'cpc',l:'CPC'},
-    {i:18,k:'ctr',l:'CTR'},
-    {i:19,k:'cpm',l:'CPM'},
-    {i:20,k:'impr',l:'Impressões'},
-    {i:21,k:'id',l:'ID Campanha'},
-    {i:22,k:'bid',l:'Limite lance'},
-    {i:23,k:'limgasto',l:'Limite gasto'},
-    {i:24,k:'diariometa',l:'Diário Meta'},
-    {i:25,k:'diariodesejado',l:'Diário Desejado'},
-    {i:26,k:'sugestao',l:'Sugestão Orç.'},
-    {i:27,k:'diasrest',l:'Dias Rest.'},
-    {i:28,k:'terminocalc',l:'Término Calc.'},
-    {i:29,k:'datatermino',l:'Data Término'},
-    {i:30,k:'aplicar',l:'Aplicar'}
+    {i:14,k:'icq',l:'ICq'},
+    {i:15,k:'cpi',l:'CPI'},
+    {i:16,k:'cc',l:'CC'},
+    {i:17,k:'cliquelink',l:'Clique no Link'},
+    {i:18,k:'cpc',l:'CPC'},
+    {i:19,k:'ctr',l:'CTR'},
+    {i:20,k:'cpm',l:'CPM'},
+    {i:21,k:'impr',l:'Impressões'},
+    {i:22,k:'id',l:'ID Campanha'},
+    {i:23,k:'bid',l:'Limite lance'},
+    {i:24,k:'limgasto',l:'Limite gasto'},
+    {i:25,k:'diariometa',l:'Diário Meta'},
+    {i:26,k:'diariodesejado',l:'Diário Desejado'},
+    {i:27,k:'sugestao',l:'Sugestão Orç.'},
+    {i:28,k:'diasrest',l:'Dias Rest.'},
+    {i:29,k:'terminocalc',l:'Término Calc.'},
+    {i:30,k:'datatermino',l:'Data Término'},
+    {i:31,k:'aplicar',l:'Aplicar'}
   ];
   var CBO_COL_KEY = 'md_cbo_hidden_cols';
   var CBO_COL_DEFAULT = ['margem','roi','cpi','impr','id'];
