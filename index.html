@@ -5523,12 +5523,16 @@ html,body{background:var(--ub-bg)!important}
     function renderList(){
       var el=document.getElementById('notifList'); if(!el) return;
       var list=getList();
-      if(!list.length){ el.innerHTML='<div style="color:var(--ub-mut);font-size:13px;padding:14px 0">Nenhuma venda ainda. Quando cair uma venda, aparece aqui com som 💰.</div>'; return; }
+      if(!list.length){ el.innerHTML='<div style="color:var(--ub-mut);font-size:13px;padding:14px 0">Nenhuma notificação ainda. Vendas aparecem com som 💰; avisos de status da conta aparecem aqui <b>sem som</b>.</div>'; return; }
       el.innerHTML=list.map(function(x){
         var d=new Date(x.t); var hh=d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+        var isAcct = x.kind==='acct';
+        var emoji = x.emoji || (isAcct?'⚠️':'💰');
+        var bg = isAcct ? (x.tone==='red' ? 'var(--ub-red-soft)' : 'var(--ub-amber-soft)') : 'var(--ub-green-soft)';
+        var fg = isAcct ? (x.tone==='red' ? 'var(--ub-red)' : '#8a5a00') : 'var(--ub-green-d)';
         return '<div style="display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--ub-line2)">'
-          +'<div style="width:38px;height:38px;border-radius:10px;background:var(--ub-green-soft);color:var(--ub-green-d);display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto">💰</div>'
-          +'<div style="flex:1"><div style="font-weight:700;font-size:13.5px">'+(x.title||'Nova venda')+'</div><div style="font-size:12px;color:var(--ub-ink2)">'+(x.body||'')+'</div></div>'
+          +'<div style="width:38px;height:38px;border-radius:10px;background:'+bg+';color:'+fg+';display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto">'+emoji+'</div>'
+          +'<div style="flex:1"><div style="font-weight:700;font-size:13.5px">'+(x.title||(isAcct?'Status da conta':'Nova venda'))+'</div><div style="font-size:12px;color:var(--ub-ink2)">'+(x.body||'')+'</div></div>'
           +'<div style="font-size:11.5px;color:var(--ub-mut);white-space:nowrap">'+hh+'</div></div>';
       }).join('');
     }
@@ -5628,8 +5632,95 @@ html,body{background:var(--ub-bg)!important}
     /* Service Worker avisa (push chegou) -> toca o som escolhido se o app estiver aberto/visível. */
     try { if('serviceWorker' in navigator){ navigator.serviceWorker.addEventListener('message', function(ev){ if(ev.data && ev.data.type==='sale-sound'){ playCash(); } }); } } catch(e){}
     window._notifOpen=function(){ markRead(); renderList(); updateStatus(); };
+
+    /* ===== NOTIFICAÇÕES DE STATUS DA CONTA — SILENCIOSAS (sem som nenhum) =====
+       Igual à notificação de venda (cai na mesma lista + aviso do SO), mas NUNCA toca som: usa
+       showNotification com silent:true e NÃO chama playCash(). Lê o status das contas direto da Meta
+       (mesmos tokens do dash) — NÃO usa o robô/Dash 1. Avisa só na TRANSIÇÃO para um status ruim:
+       2=BLOQUEADA, 3/8/9=pagamento pendente. Primeira execução só "semeia" (sem avisar) p/ não floodar. */
+    var LS_ACCTST='notif_acctStatus', LS_ACCTSELL='notif_acctSell', LS_ACCTSEED='notif_acctSeeded';
+    function getAcctSt(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTST)||'{}'); }catch(e){ return {}; } }
+    function setAcctSt(o){ try{ localStorage.setItem(LS_ACCTST, JSON.stringify(o)); }catch(e){} }
+    function getAcctSell(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTSELL)||'{}'); }catch(e){ return {}; } }
+    function setAcctSell(o){ try{ localStorage.setItem(LS_ACCTSELL, JSON.stringify(o)); }catch(e){} }
+    /* Aviso do SO SILENCIOSO (sem som/vibração) — e registra na lista SEM tocar playCash. */
+    function pushNotifSilent(title, body){
+      try {
+        if ('Notification' in window && Notification.permission==='granted') {
+          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then(function(reg){ reg.showNotification(title,{ body:body, icon:'icon-192.png', badge:'badge-mono.png', silent:true, vibrate:[], tag:'acct-'+Date.now(), renotify:false }); });
+          } else { new Notification(title,{ body:body, icon:'icon-192.png', silent:true }); }
+        }
+      } catch(e){}
+    }
+    function addAcctNotif(title, body, emoji, tone){
+      pushNotifSilent(title, body);
+      addNotif({ t:Date.now(), kind:'acct', emoji:emoji||'⚠️', tone:tone||'amber', title:title, body:body });
+    }
+    function badAcctLabel(st){
+      if(st===2) return { emoji:'🚫', tone:'red',   txt:'Conta BLOQUEADA' };
+      if(st===3) return { emoji:'💳', tone:'amber', txt:'Pagamento pendente (não conseguiu cobrar)' };
+      if(st===8) return { emoji:'💳', tone:'amber', txt:'Pagamento em processamento' };
+      if(st===9) return { emoji:'💳', tone:'amber', txt:'Período de carência (pagamento pendente)' };
+      return null;
+    }
+    /* Contas BLOQUEADAS que AINDA vendem hoje -> aviso 1x/dia por conta. Soma /pbsales das campanhas da conta. */
+    function checkBlockedSelling(ids, cur){
+      var u=(typeof getPbUrl==='function')?getPbUrl():''; if(!u || typeof API==='undefined') return;
+      var day=todayBR(), sellSeen=getAcctSell();
+      fetch(u+'/pbsales?since='+day+'&until='+day,{headers:{'Accept':'application/json'}})
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          var by=(d&&d.byCamp)||{};
+          ids.forEach(function(id){
+            if(sellSeen[id]===day) return; /* já avisei hoje */
+            var tk=cur[id].tk;
+            fetch(API+'/act_'+id+'/campaigns?fields=id&effective_status='+encodeURIComponent('["ACTIVE","PAUSED","WITH_ISSUES"]')+'&limit=200&access_token='+tk)
+              .then(function(r){ return r.json(); })
+              .then(function(cj){
+                var camps=(cj&&cj.data)||[], sales=0, rev=0;
+                camps.forEach(function(c){ var v=by[String(c.id)]; if(v){ sales+=(v.sales||0); rev+=(v.revenue||0); } });
+                if(sales>0){
+                  sellSeen[id]=day; setAcctSell(sellSeen);
+                  var revTxt = rev>0 ? (' · '+fmtMoney(rev)) : '';
+                  addAcctNotif('🔴 BLOQUEADA ainda VENDENDO', (cur[id].name||id)+' — '+sales+' venda(s) hoje'+revTxt, '🔴', 'red');
+                }
+              }).catch(function(){});
+          });
+        }).catch(function(){});
+    }
+    function pollAcct(){
+      try{
+        if(typeof getTks!=='function' || typeof fetchAllAdAccounts!=='function') return;
+        var tks=getTks(); if(!tks||!tks.length) return;
+        var cur={}, chain=Promise.resolve();
+        tks.forEach(function(tk){
+          chain=chain.then(function(){
+            return fetchAllAdAccounts(tk,'name,account_status').then(function(res){
+              ((res&&res.data)||[]).forEach(function(a){ var id=a.id.replace('act_',''); if(!cur[id]) cur[id]={ name:a.name||id, status:a.account_status, tk:tk }; });
+            }).catch(function(){});
+          });
+        });
+        chain.then(function(){
+          var ids=Object.keys(cur); if(!ids.length) return;
+          var prev=getAcctSt(), seeded=false; try{ seeded=!!localStorage.getItem(LS_ACCTSEED); }catch(e){}
+          var newSt={}, blockedNow=[];
+          ids.forEach(function(id){
+            var st=cur[id].status; newSt[id]=st;
+            var bad=badAcctLabel(st);
+            if(seeded && bad && prev[id]!==st){ addAcctNotif(bad.emoji+' '+bad.txt, cur[id].name||id, bad.emoji, bad.tone); }
+            if(st===2) blockedNow.push(id);
+          });
+          setAcctSt(newSt);
+          try{ localStorage.setItem(LS_ACCTSEED,'1'); }catch(e){}
+          if(seeded && blockedNow.length) checkBlockedSelling(blockedNow, cur);
+        }).catch(function(){});
+      }catch(e){}
+    }
+
     wire();
     poll(); setInterval(poll, 60000);
+    setTimeout(pollAcct, 15000); setInterval(pollAcct, 300000); /* status da conta: 15s após abrir, depois a cada 5 min */
   })();
   /* Controles do painel de Historico */
   var histSrchEl = document.getElementById('histSrch');
