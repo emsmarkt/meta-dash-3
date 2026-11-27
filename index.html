@@ -346,6 +346,17 @@ html,body{background:var(--ub-bg)!important}
 #mdb .cbo-sub .chip.show{display:inline-flex}
 #mdb .cbo-sub .chip .x{cursor:pointer;background:rgba(255,255,255,.28);border-radius:50%;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
 #mdb #cboSets,#mdb #cboAds{display:none}
+/* Cards do drill (conjunto/anúncio) no MOBILE — estilo UTMify com tiles de fundo cinza */
+#mdb .dd-card{background:#fff;border:1px solid var(--ub-line);border-radius:12px;padding:12px;margin-bottom:10px}
+#mdb .dd-card-hd{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+#mdb .dd-card-nm{flex:1;min-width:0;font-weight:700;color:var(--ub-ink);font-size:13px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+#mdb .dd-card-nm small{display:block;font-weight:400;color:var(--ub-mut);font-size:10px}
+#mdb .dd-card-roas{font-weight:800;font-size:15px;white-space:nowrap;text-align:right;flex:0 0 auto}
+#mdb .dd-card-roas .dd-roas-l{font-size:9px;color:#8a929b;font-weight:700}
+#mdb .dd-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#mdb .dd-tile{background:#f4f6f8;border-radius:9px;padding:9px 8px;min-width:0}
+#mdb .dd-tile-l{font-size:9.5px;color:#8a929b;text-transform:uppercase;letter-spacing:.02em;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mdb .dd-tile-v{font-size:14px;font-weight:800;color:#0d1117;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mdb #tab-cbo.sub-sets #cboSets,#mdb #tab-cbo.sub-ads #cboAds{display:block}
 #mdb #tab-cbo.sub-sets #cboMetrics,#mdb #tab-cbo.sub-sets > .card.udb-panel,#mdb #tab-cbo.sub-sets .cbo-cards,#mdb #tab-cbo.sub-sets .cbo-table,#mdb #tab-cbo.sub-ads #cboMetrics,#mdb #tab-cbo.sub-ads > .card.udb-panel,#mdb #tab-cbo.sub-ads .cbo-cards,#mdb #tab-cbo.sub-ads .cbo-table{display:none!important}
 #mdb .drill-sec{font-size:12px;color:var(--ub-mut);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin:4px 0 10px}
@@ -3802,21 +3813,31 @@ html,body{background:var(--ub-bg)!important}
       if(!all.length){ box.innerHTML='<div class="ld">Nenhum conjunto encontrado.</div>'; return; }
       var sel={}; _dd.adsets.forEach(function(a){ sel[String(a.id)]=1; });
       var multi=camps.length>1;
+      var tile=function(l,v,clr){ return '<div class="dd-tile"><div class="dd-tile-l">'+l+'</div><div class="dd-tile-v"'+(clr?(' style="color:'+clr+'"'):'')+'>'+v+'</div></div>'; };
       var body=all.map(function(r){
         var active=r.st==='ACTIVE';
         var tgl=(r.st&&r.st!=='DISAPPROVED'&&r.st!=='WITH_ISSUES')?drillSwitch('set', r.id, active):'';
-        return '<tr><td><input type="checkbox" class="set-sel" data-id="'+r.id+'" data-name="'+escD(r.name).replace(/"/g,'&quot;')+'" data-tk="'+(r.tk||'')+'"'+(sel[String(r.id)]?' checked':'')+' style="width:18px;height:18px;accent-color:var(--ub-blue)"></td>'
-          +'<td style="font-weight:600;color:var(--ub-ink);max-width:230px;white-space:normal">'+escD(r.name||'(sem nome)')+(multi?'<div style="font-size:10px;color:var(--ub-mut);font-weight:400">'+escD(r.campName)+'</div>':'')+'</td>'
-          +'<td><span style="display:inline-flex;align-items:center;gap:8px">'+tgl+stBadge(r.st)+'</span></td>'
-          +'<td>'+(r.bid>0?fmtUSD(r.bid/100):'&mdash;')+'</td><td>'+fmtUSD(r.sp)+'</td>'
-          +'<td'+(r.ic>0?' style="font-weight:600"':'')+'>'+r.ic.toLocaleString('pt-BR')+'</td>'
-          +'<td'+(r.icq>0?' style="font-weight:600"':'')+'>'+r.icq.toLocaleString('pt-BR')+'</td>'
-          +'<td'+(r.sales>0?' style="color:#1a7f37;font-weight:600"':'')+'>'+r.sales+'</td>'
-          +'<td'+(r.rev>0?' style="color:#1a7f37"':'')+'>'+(r.rev>0?fmtUSD(r.rev):'&mdash;')+'</td>'
-          +'<td>'+r.imp.toLocaleString('pt-BR')+'</td><td>'+r.clk.toLocaleString('pt-BR')+'</td><td>'+fmtUSD(r.cpc)+'</td><td>'+r.ctr.toFixed(2).replace('.',',')+'%</td></tr>';
+        var roas=r.sp>0?r.rev/r.sp:0, rcls=roas>=1.5?'d-good':(roas>=1.3?'d-warn':(roas>0?'d-bad':''));
+        return '<div class="dd-card">'
+          +'<div class="dd-card-hd"><input type="checkbox" class="set-sel" data-id="'+r.id+'" data-name="'+escD(r.name).replace(/"/g,'&quot;')+'" data-tk="'+(r.tk||'')+'"'+(sel[String(r.id)]?' checked':'')+' style="width:18px;height:18px;accent-color:var(--ub-blue);flex:0 0 auto">'
+            +tgl
+            +'<div class="dd-card-nm">'+escD(r.name||'(sem nome)')+(multi?'<small>'+escD(r.campName)+'</small>':'')+'</div>'
+            +'<div class="dd-card-roas '+rcls+'">'+(roas>0?roas.toFixed(2).replace('.',','):'&mdash;')+'<div class="dd-roas-l">ROAS</div></div>'
+          +'</div>'
+          +'<div class="dd-tiles">'
+            +tile('Gasto', fmtUSD(r.sp))
+            +tile('Faturamento', r.rev>0?fmtUSD(r.rev):'&mdash;', r.rev>0?'#1a7f37':'')
+            +tile('Vendas', r.sales, r.sales>0?'#1a7f37':'')
+            +tile('IC', r.ic.toLocaleString('pt-BR'))
+            +tile('ICq', r.icq.toLocaleString('pt-BR'))
+            +tile('CPC', fmtUSD(r.cpc))
+            +tile('CTR', r.ctr.toFixed(2).replace('.',',')+'%')
+            +tile('Impressões', r.imp.toLocaleString('pt-BR'))
+            +tile('Bid', r.bid>0?fmtUSD(r.bid/100):'&mdash;')
+          +'</div>'
+        +'</div>';
       }).join('');
-      box.innerHTML='<div class="drill-sec">'+all.length+' conjunto(s) &middot; IC/ICq = pixel do Meta &middot; Vendas/Fat. = postback &middot; marque p/ ver os anúncios</div>'
-        +'<div class="tbl-wrap"><table><thead><tr><th></th><th>Conjunto</th><th>Status</th><th>Bid</th><th>Gasto</th><th>IC</th><th>ICq</th><th>Vendas</th><th>Fat.</th><th>Impressões</th><th>Cliques</th><th>CPC</th><th>CTR</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+      box.innerHTML='<div class="drill-sec">'+all.length+' conjunto(s) &middot; IC/ICq = pixel do Meta &middot; Vendas/Fat. = postback &middot; marque p/ ver os anúncios</div>'+body;
       box.querySelectorAll('.drill-tgl').forEach(function(b){ b.addEventListener('click', function(){ ddToggle(this.getAttribute('data-kind'), this.getAttribute('data-id'), this.getAttribute('data-active')==='1'); }); });
       box.querySelectorAll('.set-sel').forEach(function(ch){ ch.addEventListener('change', ddOnSetSel); });
       ddSetsBar();
@@ -3855,20 +3876,30 @@ html,body{background:var(--ub-bg)!important}
           all.push({ id:r.ad_id, name:r.ad_name, setName:blk.set.name, sp:parseFloat(r.spend)||0, imp:parseInt(r.impressions)||0, clk:parseInt(r.inline_link_clicks)||0, cpc:parseFloat(r.cpc)||0, ctr:parseFloat(r.ctr)||0, ic:metaIC(r.actions), icq:metaICQ(r.actions), sales:pv.sales||0, rev:pv.revenue||0, st:stM[String(r.ad_id)]||'' }); }); });
       all.sort(function(a,b){ return b.sp-a.sp; });
       if(!all.length){ box.innerHTML='<div class="drill-sec">Sem anúncios com dados no período.</div>'; return; }
+      var tile=function(l,v,clr){ return '<div class="dd-tile"><div class="dd-tile-l">'+l+'</div><div class="dd-tile-v"'+(clr?(' style="color:'+clr+'"'):'')+'>'+v+'</div></div>'; };
       var body=all.map(function(r){
         var active=r.st==='ACTIVE';
         var tgl=(r.st&&r.st!=='DISAPPROVED'&&r.st!=='WITH_ISSUES')?drillSwitch('ad', r.id, active):'';
-        return '<tr><td style="font-weight:600;color:var(--ub-ink);max-width:220px;white-space:normal">'+escD(r.name||'(sem nome)')+(multi?'<div style="font-size:10px;color:var(--ub-mut);font-weight:400">'+escD(r.setName)+'</div>':'')+'</td>'
-          +'<td><span style="display:inline-flex;align-items:center;gap:8px">'+tgl+stBadge(r.st)+'</span></td>'
-          +'<td>'+fmtUSD(r.sp)+'</td><td>'+r.imp.toLocaleString('pt-BR')+'</td><td>'+r.clk.toLocaleString('pt-BR')+'</td>'
-          +'<td'+(r.ic>0?' style="font-weight:600"':'')+'>'+r.ic.toLocaleString('pt-BR')+'</td>'
-          +'<td'+(r.icq>0?' style="font-weight:600"':'')+'>'+r.icq.toLocaleString('pt-BR')+'</td>'
-          +'<td'+(r.sales>0?' style="color:#1a7f37;font-weight:600"':'')+'>'+r.sales+'</td>'
-          +'<td'+(r.rev>0?' style="color:#1a7f37"':'')+'>'+(r.rev>0?fmtUSD(r.rev):'&mdash;')+'</td>'
-          +'<td>'+fmtUSD(r.cpc)+'</td><td>'+r.ctr.toFixed(2).replace('.',',')+'%</td></tr>';
+        var roas=r.sp>0?r.rev/r.sp:0, rcls=roas>=1.5?'d-good':(roas>=1.3?'d-warn':(roas>0?'d-bad':''));
+        return '<div class="dd-card">'
+          +'<div class="dd-card-hd">'+tgl
+            +'<div class="dd-card-nm">'+escD(r.name||'(sem nome)')+(multi?'<small>'+escD(r.setName)+'</small>':'')+'</div>'
+            +'<div class="dd-card-roas '+rcls+'">'+(roas>0?roas.toFixed(2).replace('.',','):'&mdash;')+'<div class="dd-roas-l">ROAS</div></div>'
+          +'</div>'
+          +'<div class="dd-tiles">'
+            +tile('Gasto', fmtUSD(r.sp))
+            +tile('Faturamento', r.rev>0?fmtUSD(r.rev):'&mdash;', r.rev>0?'#1a7f37':'')
+            +tile('Vendas', r.sales, r.sales>0?'#1a7f37':'')
+            +tile('IC', r.ic.toLocaleString('pt-BR'))
+            +tile('ICq', r.icq.toLocaleString('pt-BR'))
+            +tile('CPC', fmtUSD(r.cpc))
+            +tile('CTR', r.ctr.toFixed(2).replace('.',',')+'%')
+            +tile('Impressões', r.imp.toLocaleString('pt-BR'))
+            +tile('Cliques', r.clk.toLocaleString('pt-BR'))
+          +'</div>'
+        +'</div>';
       }).join('');
-      box.innerHTML='<div class="drill-sec">'+all.length+' anúncio(s) &middot; IC/ICq = pixel do Meta &middot; Vendas/Fat. = postback</div>'
-        +'<div class="tbl-wrap"><table><thead><tr><th>Anúncio</th><th>Status</th><th>Gasto</th><th>Impressões</th><th>Cliques</th><th>IC</th><th>ICq</th><th>Vendas</th><th>Fat.</th><th>CPC</th><th>CTR</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+      box.innerHTML='<div class="drill-sec">'+all.length+' anúncio(s) &middot; IC/ICq = pixel do Meta &middot; Vendas/Fat. = postback</div>'+body;
       box.querySelectorAll('.drill-tgl').forEach(function(b){ b.addEventListener('click', function(){ ddToggle(this.getAttribute('data-kind'), this.getAttribute('data-id'), this.getAttribute('data-active')==='1'); }); });
     }).catch(function(e){ box.innerHTML='<div class="ld" style="color:#cf222e">Erro: '+((e&&e.message)||e)+'</div>'; });
   }
