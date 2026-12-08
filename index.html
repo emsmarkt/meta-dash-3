@@ -5522,9 +5522,10 @@ html,body{background:var(--ub-bg)!important}
     }
     function renderList(){
       var el=document.getElementById('notifList'); if(!el) return;
+      var banner=blockedDayBanner();
       var list=getList();
-      if(!list.length){ el.innerHTML='<div style="color:var(--ub-mut);font-size:13px;padding:14px 0">Nenhuma notificação ainda. Vendas aparecem com som 💰; avisos de status da conta aparecem aqui <b>sem som</b>.</div>'; return; }
-      el.innerHTML=list.map(function(x){
+      if(!list.length && !banner){ el.innerHTML='<div style="color:var(--ub-mut);font-size:13px;padding:14px 0">Nenhuma notificação ainda. Vendas aparecem com som 💰; avisos de status da conta aparecem aqui <b>sem som</b>.</div>'; return; }
+      el.innerHTML=banner+list.map(function(x){
         var d=new Date(x.t); var hh=d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
         var isAcct = x.kind==='acct';
         var emoji = x.emoji || (isAcct?'⚠️':'💰');
@@ -5627,6 +5628,8 @@ html,body{background:var(--ub-bg)!important}
         rd.readAsDataURL(f);
       });
       reflectSound();
+      /* LIMPEZA 1x: tira da lista os itens antigos "🚫 Conta BLOQUEADA" (agora viram o banner único do topo). */
+      try{ var _L=getList(), _L2=_L.filter(function(x){ return !(x && x.kind==='acct' && x.title==='🚫 Conta BLOQUEADA'); }); if(_L2.length!==_L.length){ setList(_L2); setUnread(0); } }catch(e){}
       updateStatus(); setBadge(); renderList();
     }
     /* Service Worker avisa (push chegou) -> toca o som escolhido se o app estiver aberto/visível. */
@@ -5638,7 +5641,20 @@ html,body{background:var(--ub-bg)!important}
        showNotification com silent:true e NÃO chama playCash(). Lê o status das contas direto da Meta
        (mesmos tokens do dash) — NÃO usa o robô/Dash 1. Avisa só na TRANSIÇÃO para um status ruim:
        2=BLOQUEADA, 3/8/9=pagamento pendente. Primeira execução só "semeia" (sem avisar) p/ não floodar. */
-    var LS_ACCTST='notif_acctStatus', LS_ACCTSELL='notif_acctSell', LS_ACCTSEED='notif_acctSeeded', LS_ACCTALERT='notif_acctAlerted';
+    var LS_ACCTST='notif_acctStatus', LS_ACCTSELL='notif_acctSell', LS_ACCTSEED='notif_acctSeeded', LS_ACCTALERT='notif_acctAlerted', LS_ACCTDAY='notif_blockedDay';
+    /* Contas BLOQUEADAS no dia: 1 banner único no topo (NÃO vira item por conta na lista). {day, names:{id:nome}, at} */
+    function getBlockedDay(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTDAY)||'null'); }catch(e){ return null; } }
+    function setBlockedDay(o){ try{ localStorage.setItem(LS_ACCTDAY, JSON.stringify(o)); }catch(e){} }
+    function blockedDayBanner(){
+      var b=getBlockedDay(), day=todayBR();
+      if(!b || b.day!==day) return '';
+      var names=Object.keys(b.names||{}).map(function(k){ return b.names[k]; });
+      if(!names.length) return '';
+      return '<div style="display:flex;align-items:flex-start;gap:12px;padding:12px;margin-bottom:12px;border-radius:12px;background:var(--ub-red-soft);border:1px solid var(--ub-red)">'
+        +'<div style="width:38px;height:38px;border-radius:10px;background:#fff;color:var(--ub-red);display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto">🚫</div>'
+        +'<div style="flex:1"><div style="font-weight:800;font-size:13.5px;color:var(--ub-red)">Contas bloqueadas hoje ('+names.length+')</div>'
+        +'<div style="font-size:12.5px;color:var(--ub-ink2);margin-top:3px;line-height:1.5">'+names.join(' · ')+'</div></div></div>';
+    }
     function getAcctSt(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTST)||'{}'); }catch(e){ return {}; } }
     function setAcctSt(o){ try{ localStorage.setItem(LS_ACCTST, JSON.stringify(o)); }catch(e){} }
     function getAcctSell(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTSELL)||'{}'); }catch(e){ return {}; } }
@@ -5709,21 +5725,27 @@ html,body{background:var(--ub-bg)!important}
           var ids=Object.keys(cur); if(!ids.length) return;
           var prev=getAcctSt(), seeded=false; try{ seeded=!!localStorage.getItem(LS_ACCTSEED); }catch(e){}
           var alerted=getAcctAlert(), day=todayBR();
-          var newSt={}, blockedNow=[];
+          var blk=getBlockedDay(); if(!blk || blk.day!==day){ blk={ day:day, names:{}, at:Date.now() }; }
+          var newSt={}, blockedNow=[], blkChanged=false;
           ids.forEach(function(id){
             var st=cur[id].status; newSt[id]=st;
+            if(st===2){
+              /* BLOQUEADA -> NÃO vira item na lista; entra no banner único do dia (1 aviso em cima). */
+              blockedNow.push(id);
+              if(!blk.names[id]){ blk.names[id]=cur[id].name||id; blkChanged=true; if(seeded) pushNotifSilent('🚫 Conta BLOQUEADA', cur[id].name||id); }
+              return;
+            }
+            /* pagamento pendente (3/8/9): segue como aviso na lista, SÓ na transição, 1x por conta+status por dia. */
             var bad=badAcctLabel(st);
-            /* avisa SÓ na transição p/ status ruim: precisa ter status anterior CONHECIDO (!==undefined) e DIFERENTE;
-               e no máximo 1x por conta+status por dia. Conta nunca vista antes só é registrada (não avisa). */
             if(seeded && bad && prev[id]!==undefined && prev[id]!==st){
               var ak=id+':'+st+':'+day;
               if(alerted[ak]!==1){ addAcctNotif(bad.emoji+' '+bad.txt, cur[id].name||id, bad.emoji, bad.tone); alerted[ak]=1; }
             }
-            if(st===2) blockedNow.push(id);
           });
           /* PRESERVA o status das contas que sumiram deste poll (token falhou) — senão viram "undefined" e re-avisariam. */
           setAcctSt(Object.assign({}, prev, newSt));
           setAcctAlert(pruneAcctAlert(alerted, day));
+          if(blkChanged){ setBlockedDay(blk); if(curTab==='notif') renderList(); }
           try{ localStorage.setItem(LS_ACCTSEED,'1'); }catch(e){}
           if(seeded && blockedNow.length) checkBlockedSelling(blockedNow, cur);
         }).catch(function(){});
