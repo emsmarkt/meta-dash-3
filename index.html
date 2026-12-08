@@ -5638,11 +5638,15 @@ html,body{background:var(--ub-bg)!important}
        showNotification com silent:true e NÃO chama playCash(). Lê o status das contas direto da Meta
        (mesmos tokens do dash) — NÃO usa o robô/Dash 1. Avisa só na TRANSIÇÃO para um status ruim:
        2=BLOQUEADA, 3/8/9=pagamento pendente. Primeira execução só "semeia" (sem avisar) p/ não floodar. */
-    var LS_ACCTST='notif_acctStatus', LS_ACCTSELL='notif_acctSell', LS_ACCTSEED='notif_acctSeeded';
+    var LS_ACCTST='notif_acctStatus', LS_ACCTSELL='notif_acctSell', LS_ACCTSEED='notif_acctSeeded', LS_ACCTALERT='notif_acctAlerted';
     function getAcctSt(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTST)||'{}'); }catch(e){ return {}; } }
     function setAcctSt(o){ try{ localStorage.setItem(LS_ACCTST, JSON.stringify(o)); }catch(e){} }
     function getAcctSell(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTSELL)||'{}'); }catch(e){ return {}; } }
     function setAcctSell(o){ try{ localStorage.setItem(LS_ACCTSELL, JSON.stringify(o)); }catch(e){} }
+    /* Dedup do aviso de status: no MÁXIMO 1 aviso por conta+status por dia (evita flood se a Meta/página oscilar). */
+    function getAcctAlert(){ try{ return JSON.parse(localStorage.getItem(LS_ACCTALERT)||'{}'); }catch(e){ return {}; } }
+    function setAcctAlert(o){ try{ localStorage.setItem(LS_ACCTALERT, JSON.stringify(o)); }catch(e){} }
+    function pruneAcctAlert(o, day){ var r={}; Object.keys(o).forEach(function(k){ if(k.slice(-day.length)===day) r[k]=o[k]; }); return r; } /* só guarda as chaves de hoje */
     /* Aviso do SO SILENCIOSO (sem som/vibração) — e registra na lista SEM tocar playCash. */
     function pushNotifSilent(title, body){
       try {
@@ -5704,14 +5708,22 @@ html,body{background:var(--ub-bg)!important}
         chain.then(function(){
           var ids=Object.keys(cur); if(!ids.length) return;
           var prev=getAcctSt(), seeded=false; try{ seeded=!!localStorage.getItem(LS_ACCTSEED); }catch(e){}
+          var alerted=getAcctAlert(), day=todayBR();
           var newSt={}, blockedNow=[];
           ids.forEach(function(id){
             var st=cur[id].status; newSt[id]=st;
             var bad=badAcctLabel(st);
-            if(seeded && bad && prev[id]!==st){ addAcctNotif(bad.emoji+' '+bad.txt, cur[id].name||id, bad.emoji, bad.tone); }
+            /* avisa SÓ na transição p/ status ruim: precisa ter status anterior CONHECIDO (!==undefined) e DIFERENTE;
+               e no máximo 1x por conta+status por dia. Conta nunca vista antes só é registrada (não avisa). */
+            if(seeded && bad && prev[id]!==undefined && prev[id]!==st){
+              var ak=id+':'+st+':'+day;
+              if(alerted[ak]!==1){ addAcctNotif(bad.emoji+' '+bad.txt, cur[id].name||id, bad.emoji, bad.tone); alerted[ak]=1; }
+            }
             if(st===2) blockedNow.push(id);
           });
-          setAcctSt(newSt);
+          /* PRESERVA o status das contas que sumiram deste poll (token falhou) — senão viram "undefined" e re-avisariam. */
+          setAcctSt(Object.assign({}, prev, newSt));
+          setAcctAlert(pruneAcctAlert(alerted, day));
           try{ localStorage.setItem(LS_ACCTSEED,'1'); }catch(e){}
           if(seeded && blockedNow.length) checkBlockedSelling(blockedNow, cur);
         }).catch(function(){});
