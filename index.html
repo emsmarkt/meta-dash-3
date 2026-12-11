@@ -3809,7 +3809,7 @@ html,body{background:var(--ub-bg)!important}
         (res.ads||[]).forEach(function(a){ var sid=String(a.adset_id||''); var pv=pbAd[String(a.id)]; if(pv){ setSales[sid]=(setSales[sid]||0)+(pv.sales||0); setRev[sid]=(setRev[sid]||0)+(pv.revenue||0); } });
         var seen={}; res.rows.forEach(function(r){ seen[String(r.adset_id)]=1; });
         (c._adsets||[]).forEach(function(s){ var st=(s.effective_status||'').toUpperCase(); if(!seen[String(s.id)] && st!=='ARCHIVED' && st!=='DELETED') res.rows.push({adset_id:s.id, adset_name:s.name, spend:0, impressions:0, inline_link_clicks:0, actions:[]}); });
-        res.rows.forEach(function(r){ var s=byId[String(r.adset_id)]||{}; var sid=String(r.adset_id); _dd.tkById[sid]=c._tk; all.push({ id:r.adset_id, name:r.adset_name, campName:c.name, tk:c._tk, st:(s.effective_status||'').toUpperCase(), bid:(s.bid_amount!=null&&+s.bid_amount>0)?+s.bid_amount:0, sp:parseFloat(r.spend)||0, imp:parseInt(r.impressions)||0, clk:parseInt(r.inline_link_clicks)||0, cpc:parseFloat(r.cpc)||0, ctr:parseFloat(r.ctr)||0, ic:metaIC(r.actions), icq:metaICQ(r.actions), sales:setSales[sid]||0, rev:setRev[sid]||0 }); });
+        res.rows.forEach(function(r){ var s=byId[String(r.adset_id)]||{}; var sid=String(r.adset_id); _dd.tkById[sid]=c._tk; all.push({ id:r.adset_id, name:r.adset_name, campName:c.name, tk:c._tk, st:(s.effective_status||'').toUpperCase(), bid:(s.bid_amount!=null&&+s.bid_amount>0)?+s.bid_amount:0, sp:parseFloat(r.spend)||0, imp:parseInt(r.impressions)||0, clk:parseInt(r.inline_link_clicks)||0, cpc:((parseInt(r.inline_link_clicks)||0)>0?((parseFloat(r.spend)||0)/(parseInt(r.inline_link_clicks)||0)):0), ctr:parseFloat(r.ctr)||0, ic:metaIC(r.actions), icq:metaICQ(r.actions), sales:setSales[sid]||0, rev:setRev[sid]||0 }); });
       });
       all.sort(function(a,b){ return b.sp-a.sp; });
       if(!all.length){ box.innerHTML='<div class="ld">Nenhum conjunto encontrado.</div>'; return; }
@@ -3875,7 +3875,7 @@ html,body{background:var(--ub-bg)!important}
       var pbAd=(res[1]&&res[1].byAd)||{}, all=[], multi=sets.length>1;
       res[0].forEach(function(blk){ var stM={}; blk.st.forEach(function(a){ stM[String(a.id)]=(a.effective_status||'').toUpperCase(); });
         blk.ins.forEach(function(r){ _dd.tkById[String(r.ad_id)]=blk.set.tk; var pv=pbAd[String(r.ad_id)]||{sales:0,revenue:0};
-          all.push({ id:r.ad_id, name:r.ad_name, setName:blk.set.name, sp:parseFloat(r.spend)||0, imp:parseInt(r.impressions)||0, clk:parseInt(r.inline_link_clicks)||0, cpc:parseFloat(r.cpc)||0, ctr:parseFloat(r.ctr)||0, ic:metaIC(r.actions), icq:metaICQ(r.actions), sales:pv.sales||0, rev:pv.revenue||0, st:stM[String(r.ad_id)]||'' }); }); });
+          all.push({ id:r.ad_id, name:r.ad_name, setName:blk.set.name, sp:parseFloat(r.spend)||0, imp:parseInt(r.impressions)||0, clk:parseInt(r.inline_link_clicks)||0, cpc:((parseInt(r.inline_link_clicks)||0)>0?((parseFloat(r.spend)||0)/(parseInt(r.inline_link_clicks)||0)):0), ctr:parseFloat(r.ctr)||0, ic:metaIC(r.actions), icq:metaICQ(r.actions), sales:pv.sales||0, rev:pv.revenue||0, st:stM[String(r.ad_id)]||'' }); }); });
       all.sort(function(a,b){ return b.sp-a.sp; });
       if(!all.length){ box.innerHTML='<div class="drill-sec">Sem anúncios com dados no período.</div>'; return; }
       var tile=function(l,v,clr){ return '<div class="dd-tile"><div class="dd-tile-l">'+l+'</div><div class="dd-tile-v"'+(clr?(' style="color:'+clr+'"'):'')+'>'+v+'</div></div>'; };
@@ -4237,6 +4237,16 @@ html,body{background:var(--ub-bg)!important}
             + '<button class="save-btn" id="detDailySave" style="padding:5px 10px">Aplicar</button>'
             + '</span></div>'
             + '<div style="font-size:10px;color:#656d76;text-align:right;margin-top:-3px">muda o diário distribuindo o orçamento restante (recalcula o término)</div>';
+    } else if (camp.daily_budget) {
+      /* Campanha de ORÇAMENTO DIÁRIO: editor direto do daily_budget (faltava no modal -> não dava p/ mudar no mobile). */
+      body += '<div class="det-row" style="align-items:center"><span class="det-k">Orçamento diário</span>'
+            + '<span class="det-v" style="display:flex;align-items:center;gap:6px;justify-content:flex-end">'
+            + '<span style="font-size:11px;color:#656d76" title="diário atual">atual $' + Math.round(parseFloat(camp.daily_budget) / 100) + '</span>'
+            + '<span style="font-size:11px;color:#656d76">$</span>'
+            + '<input class="cbo-inp" id="detDaily" type="number" min="1" step="any" placeholder="' + Math.round(parseFloat(camp.daily_budget) / 100) + '" style="width:74px" title="Novo orçamento diário (US$) — muda direto na Meta.">'
+            + '<button class="save-btn" id="detDailySave" style="padding:5px 10px">Aplicar</button>'
+            + '</span></div>'
+            + '<div style="font-size:10px;color:#656d76;text-align:right;margin-top:-3px">muda o orçamento diário da campanha direto na Meta</div>';
     }
     body += '<div class="det-row" style="align-items:center"><span class="det-k">Rodar hoje ($)</span>'
           + '<span class="det-v" style="display:flex;align-items:center;gap:6px;justify-content:flex-end">'
@@ -4303,10 +4313,18 @@ html,body{background:var(--ub-bg)!important}
     var bDaily = document.getElementById('detDailySave');
     if (bDaily) bDaily.addEventListener('click', function(){
       var v = parseFloat((document.getElementById('detDaily')||{}).value) || 0;
-      if (!(v > 0)) { alert('Digite o orçamento diário desejado (US$). Ex: 100'); return; }
-      var inp = document.getElementById('cdaily_'+i);
-      if (inp) { inp.value = v; if (typeof calcCBORow === 'function') calcCBORow(i, 'daily'); }
-      closeCboDetail(); saveCBODate(i);
+      if (!(v > 0)) { notifyErr('Diário inválido', 'Digite o orçamento diário (US$). Ex: 100'); return; }
+      var isD = !camp.lifetime_budget && !!camp.daily_budget;
+      closeCboDetail();
+      if (isD) {
+        /* orçamento DIÁRIO: muda o daily_budget direto (NÃO usa saveCBODate, que exige data de término). */
+        applyDailyBudget(i, v, null);
+      } else {
+        /* vitalícia: espelha no cdaily, recalcula o término e aplica a data. */
+        var inp = document.getElementById('cdaily_'+i);
+        if (inp) { inp.value = v; if (typeof calcCBORow === 'function') calcCBORow(i, 'daily'); }
+        saveCBODate(i);
+      }
     });
     var bSug = document.getElementById('detSug');
     if (bSug) bSug.addEventListener('click', function(){ closeCboDetail(); applyRuleSuggestion(i); });
@@ -4690,29 +4708,35 @@ html,body{background:var(--ub-bg)!important}
     var ce = document.getElementById('cend_'+i), el = document.getElementById('ddnEnd_'+i);
     if (el) el.textContent = (inp && parseFloat(inp.value) > 0 && ce && ce.textContent && ce.textContent !== '---') ? ('→ termina ' + ce.textContent) : '';
   }
+  /* POST DIRETO do orçamento DIÁRIO (daily_budget) na Meta. SEM confirm()/alert() — no mobile/PWA (standalone) esses
+     diálogos às vezes são bloqueados e a ação morria em silêncio. Usa os avisos in-app (notifyOk/notifyErr). */
+  function applyDailyBudget(i, val, btn) {
+    var camp = cboData[i]; if (!camp) return;
+    if (!(val > 0)) { notifyErr('Diário inválido', 'Digite um orçamento diário em US$ (ex: 100).'); return; }
+    var cents = Math.round(val * 100), _oldLbl = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+    withTokenFallback(camp._tk, function (tk) { return postForm(camp.id, tk, { daily_budget: cents }); })
+      .then(function (r) { camp._tk = r.tk;
+        return fj(API + '/' + camp.id + '?fields=daily_budget&access_token=' + camp._tk).then(function (chk) {
+          if (chk.daily_budget && Math.abs(parseInt(chk.daily_budget) - cents) <= 1) {
+            camp.daily_budget = String(chk.daily_budget);
+            notifyOk('Diário alterado em "' + camp.name + '"', 'Agora $' + Math.round(parseInt(chk.daily_budget) / 100));
+            logRuleHist(camp, 'ORCAMENTO', 'Orçamento diário -> $' + val + ' (manual)', { dailyOld: null, dailyNew: null, endOld: null, endNew: null });
+            renderCBO();
+          } else { notifyErr('Não confirmou a mudança em "' + camp.name + '"', 'Meta manteve ' + (chk.daily_budget ? ('$' + Math.round(parseInt(chk.daily_budget) / 100)) : '?') + '.'); if (btn) { btn.disabled = false; btn.textContent = _oldLbl || 'Aplicar'; } }
+        });
+      })
+      .catch(function (e) { notifyErr('Erro ao mudar diário de "' + camp.name + '"', e && e.message ? e.message : ''); if (btn) { btn.disabled = false; btn.textContent = _oldLbl || 'Aplicar'; } });
+  }
   /* Aplica o diário desejado. VITALÍCIA: vira data de término (stop_time) via saveCBODate. DIÁRIA: muda o daily_budget direto. */
   function applyDesiredDaily(i) {
     var camp = cboData[i]; if (!camp) return;
     var inp = document.getElementById('ddn_'+i); if (!inp) return;
     var val = parseFloat(inp.value);
-    if (!(val > 0)) { alert('Digite um diário desejado válido (US$).'); return; }
+    if (!(val > 0)) { notifyErr('Diário inválido', 'Digite um diário desejado válido (US$).'); return; }
     var isDaily = !camp.lifetime_budget && !!camp.daily_budget;
     if (isDaily) {
-      var cents = Math.round(val * 100), atual = parseFloat(camp.daily_budget) / 100;
-      if (!confirm('Mudar o orçamento DIÁRIO de "' + camp.name + '"\nde $' + Math.round(atual) + ' para $' + val + '?')) return;
-      var b = document.getElementById('ddnApply_'+i); if (b) { b.disabled = true; b.textContent = '…'; }
-      withTokenFallback(camp._tk, function (tk) { return postForm(camp.id, tk, { daily_budget: cents }); })
-        .then(function (r) { camp._tk = r.tk;
-          return fj(API + '/' + camp.id + '?fields=daily_budget&access_token=' + camp._tk).then(function (chk) {
-            if (chk.daily_budget && Math.abs(parseInt(chk.daily_budget) - cents) <= 1) {
-              camp.daily_budget = String(chk.daily_budget);
-              notifyOk('Diário alterado em "' + camp.name + '"', 'Agora $' + Math.round(parseInt(chk.daily_budget) / 100));
-              logRuleHist(camp, 'ORCAMENTO', 'Orçamento diário -> $' + val + ' (manual)', { dailyOld: null, dailyNew: null, endOld: null, endNew: null });
-              renderCBO();
-            } else { notifyErr('Não confirmou a mudança em "' + camp.name + '"', 'Meta manteve ' + (chk.daily_budget ? ('$' + Math.round(parseInt(chk.daily_budget) / 100)) : '?') + '.'); if (b) { b.disabled = false; b.textContent = 'Aplicar'; } }
-          });
-        })
-        .catch(function (e) { notifyErr('Erro ao mudar diário de "' + camp.name + '"', e && e.message ? e.message : ''); if (b) { b.disabled = false; b.textContent = 'Aplicar'; } });
+      applyDailyBudget(i, val, document.getElementById('ddnApply_'+i));
     } else {
       /* vitalícia: espelha no cdaily, recalcula o término e aplica a data (stop_time) */
       var f = document.getElementById('cdaily_'+i); if (f) { f.value = inp.value; calcCBORow(i, 'daily'); }
