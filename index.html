@@ -403,6 +403,21 @@ html,body{background:var(--ub-bg)!important}
   #mdb .udb-actions{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
   #mdb .metrics{grid-template-columns:1fr 1fr;gap:10px}
 }
+/* ===== Toque e sensação de app NATIVO (só mobile) ===== */
+html,body{overscroll-behavior-y:none}
+@media (max-width:860px){
+  #mdb *{-webkit-tap-highlight-color:transparent}
+  /* mata o atraso de 300ms e dá feedback de "apertar" */
+  #mdb .btn,#mdb .pill,#mdb .save-btn,#mdb .tab-btn,#mdb .st,#mdb .hr-hd,#mdb .cbo-card,#mdb .mc,#mdb .udb-menubtn{touch-action:manipulation}
+  #mdb .btn:active,#mdb .pill:active,#mdb .save-btn:active,#mdb .tab-btn:active,#mdb .st:active,#mdb .hr-hd:active,#mdb .cbo-card:active{transform:scale(.978);opacity:.9}
+  /* nada de seleção de texto na "casca" (abas/botões/topo) */
+  #mdb .tab-btn,#mdb .pill,#mdb .btn,#mdb .save-btn,#mdb .udb-topbar,#mdb .st,#mdb .hr-hd,#mdb .cc-roas,#mdb .cc-cell .k{user-select:none;-webkit-user-select:none}
+  /* sem rubber-band / pull-to-refresh que trava a rolagem; inércia ligada */
+  #mdb .udb-content,#mdb .tbl-wrap,#mdb .cbo-cards{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  /* respiro pra barra/notch de baixo (safe-area) + fonte mais nítida */
+  #mdb .udb-content{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+  #mdb{-webkit-font-smoothing:antialiased}
+}
 </style>
 <div id="mdb">
   <div class="udb-app">
@@ -3085,8 +3100,24 @@ html,body{background:var(--ub-bg)!important}
     saveCBODate(i, true);
   }
 
+  /* Mobile = largura <=860px (mesmo ponto de corte do CSS que troca tabela->cards). No mobile a TABELA de 31
+     colunas NÃO é construída (só os cards), e no desktop os cards NÃO são construídos: cada um monta só a sua
+     view. Metade do trabalho de DOM e muito mais leve no celular. */
+  function cboMobile(){ return !!(window.matchMedia && window.matchMedia('(max-width:860px)').matches); }
+  /* Se a tela cruzar o ponto de corte (ex.: girar tablet), reconstrói a view correta (tabela<->cards). */
+  (function(){
+    var _wasMob = cboMobile(), _rt;
+    window.addEventListener('resize', function(){
+      clearTimeout(_rt);
+      _rt = setTimeout(function(){
+        var m = cboMobile();
+        if (m !== _wasMob) { _wasMob = m; if (typeof cboData !== 'undefined' && cboData && cboData.length) renderCBO(); }
+      }, 180);
+    });
+  })();
   function renderCBO() {
     var hasC = hasConv();
+    var MOBVIEW = cboMobile();
     var isToday = (cboPeriod === 'today');
     var dayMoodObj = isToday ? computeDayMood() : null;
     /* Barra de diagnostico do RedTrack/Humor OCULTA (a pedido) — fica sempre escondida. */
@@ -3120,7 +3151,8 @@ html,body{background:var(--ub-bg)!important}
       seenEndChange[id] = true;
       if (e.sig === 'CORTAR' && typeof e.dailyOld === 'number' && e.dailyOld > 0) cutPrevMap[id] = e.dailyOld;
     });
-    var rowsHtml = cboData.map(function(camp, i) {
+    var rowsHtml = '';
+    if (!MOBVIEW) rowsHtml = cboData.map(function(camp, i) {
       /* CBO de orcamento DIARIO: nao tem vitalicio/saldo/termino. So visualizacao (sem regra/botoes). */
       var isDaily = !camp.lifetime_budget && !!camp.daily_budget;
       var lb = parseFloat(camp.lifetime_budget) / 100;
@@ -3366,7 +3398,7 @@ html,body{background:var(--ub-bg)!important}
         '</tr>';
     }).join('');
     /* Linha de TOTAIS — soma SO as campanhas do filtro atual (applyCboFilters recalcula). */
-    document.getElementById('cboTbody').innerHTML = rowsHtml + cboTotalsHtml(cboData);
+    document.getElementById('cboTbody').innerHTML = MOBVIEW ? '' : (rowsHtml + cboTotalsHtml(cboData));
     renderCboMetrics(cboData);
     populateCboAccts(cboData);
     if (window._updateCboSelBar) window._updateCboSelBar();
@@ -3660,22 +3692,33 @@ html,body{background:var(--ub-bg)!important}
     var accSel = document.getElementById('cboAcctSel');
     var accVal = accSel ? accSel.value : '';
     var vis = [], visIdx = [];
-    document.querySelectorAll('#cboTbody tr[data-name]').forEach(function(tr) {
-      var nm = tr.getAttribute('data-name') || '';
-      var st = tr.getAttribute('data-status') || '';
-      var err = tr.getAttribute('data-error') === '1';
-      var okName = !q || nm.indexOf(q) >= 0;
-      var okAcct = !accVal || (tr.getAttribute('data-acct') === accVal);
-      var okStatus;
-      if (cboStatus === 'all') okStatus = true;
-      else if (cboStatus === 'error') okStatus = err;
-      else if (cboStatus === 'teste') okStatus = nm.indexOf('teste') >= 0;
-      else if (cboStatus === 'abo') okStatus = nm.indexOf('abo') >= 0;
-      else okStatus = (st === cboStatus);
-      var ok = okName && okStatus && okAcct;
-      tr.style.display = ok ? '' : 'none';
-      if (ok) { var idx = parseInt(tr.getAttribute('data-cbo')); if (!isNaN(idx) && cboData[idx]) { vis.push(cboData[idx]); visIdx.push(idx); } }
-    });
+    function _passStatus(nm, stg, err){
+      if (cboStatus === 'all') return true;
+      if (cboStatus === 'error') return err;
+      if (cboStatus === 'teste') return nm.indexOf('teste') >= 0;
+      if (cboStatus === 'abo') return nm.indexOf('abo') >= 0;
+      return stg === cboStatus;
+    }
+    var _rows = document.querySelectorAll('#cboTbody tr[data-name]');
+    if (_rows.length) {
+      /* DESKTOP: filtra as LINHAS da tabela (fonte = DOM, como sempre) */
+      _rows.forEach(function(tr) {
+        var nm = tr.getAttribute('data-name') || '';
+        var stg = tr.getAttribute('data-status') || '';
+        var err = tr.getAttribute('data-error') === '1';
+        var ok = (!q || nm.indexOf(q) >= 0) && _passStatus(nm, stg, err) && (!accVal || (tr.getAttribute('data-acct') === accVal));
+        tr.style.display = ok ? '' : 'none';
+        if (ok) { var idx = parseInt(tr.getAttribute('data-cbo')); if (!isNaN(idx) && cboData[idx]) { vis.push(cboData[idx]); visIdx.push(idx); } }
+      });
+    } else {
+      /* MOBILE: sem tabela no DOM — filtra DIRETO do cboData (mesmos critérios dos atributos data-*) */
+      cboData.forEach(function(camp, idx) {
+        var nm = (camp.name || '').toLowerCase();
+        var si = campStatusInfo(camp);
+        var ok = (!q || nm.indexOf(q) >= 0) && _passStatus(nm, si.group, !!si.isError) && (!accVal || (String(camp._acctId||'') === accVal));
+        if (ok) { vis.push(camp); visIdx.push(idx); }
+      });
+    }
     /* TOTAL passa a somar SO o que esta visivel no filtro. */
     var tot = document.getElementById('cboTotals');
     if (tot) tot.outerHTML = cboTotalsHtml(vis);
