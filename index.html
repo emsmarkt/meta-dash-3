@@ -345,7 +345,7 @@ html,body{background:var(--ub-bg)!important}
 #mdb .cbo-sub .chip{display:none;align-items:center;gap:6px;background:var(--ub-blue);color:#fff;font-size:11.5px;font-weight:700;border-radius:20px;padding:3px 5px 3px 10px}
 #mdb .cbo-sub .chip.show{display:inline-flex}
 #mdb .cbo-sub .chip .x{cursor:pointer;background:rgba(255,255,255,.28);border-radius:50%;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
-#mdb #cboSets,#mdb #cboAds{display:none}
+#mdb #cboSets,#mdb #cboAds,#mdb #cboHour{display:none}
 /* Cards do drill (conjunto/anúncio) no MOBILE — estilo UTMify com tiles de fundo cinza */
 #mdb .dd-card{background:#fff;border:1px solid var(--ub-line);border-radius:12px;padding:12px;margin-bottom:10px}
 #mdb .dd-card-hd{display:flex;align-items:center;gap:9px;margin-bottom:10px}
@@ -357,8 +357,29 @@ html,body{background:var(--ub-bg)!important}
 #mdb .dd-tile{background:#f4f6f8;border-radius:9px;padding:9px 8px;min-width:0}
 #mdb .dd-tile-l{font-size:9.5px;color:#8a929b;text-transform:uppercase;letter-spacing:.02em;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mdb .dd-tile-v{font-size:14px;font-weight:800;color:#0d1117;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mdb #tab-cbo.sub-sets #cboSets,#mdb #tab-cbo.sub-ads #cboAds{display:block}
-#mdb #tab-cbo.sub-sets #cboMetrics,#mdb #tab-cbo.sub-sets > .card.udb-panel,#mdb #tab-cbo.sub-sets .cbo-cards,#mdb #tab-cbo.sub-sets .cbo-table,#mdb #tab-cbo.sub-ads #cboMetrics,#mdb #tab-cbo.sub-ads > .card.udb-panel,#mdb #tab-cbo.sub-ads .cbo-cards,#mdb #tab-cbo.sub-ads .cbo-table{display:none!important}
+#mdb #tab-cbo.sub-sets #cboSets,#mdb #tab-cbo.sub-ads #cboAds,#mdb #tab-cbo.sub-hour #cboHour{display:block}
+#mdb #tab-cbo.sub-sets #cboMetrics,#mdb #tab-cbo.sub-sets > .card.udb-panel,#mdb #tab-cbo.sub-sets .cbo-cards,#mdb #tab-cbo.sub-sets .cbo-table,#mdb #tab-cbo.sub-ads #cboMetrics,#mdb #tab-cbo.sub-ads > .card.udb-panel,#mdb #tab-cbo.sub-ads .cbo-cards,#mdb #tab-cbo.sub-ads .cbo-table,#mdb #tab-cbo.sub-hour #cboMetrics,#mdb #tab-cbo.sub-hour > .card.udb-panel,#mdb #tab-cbo.sub-hour .cbo-cards,#mdb #tab-cbo.sub-hour .cbo-table,#mdb #tab-cbo.sub-hour #cboSets,#mdb #tab-cbo.sub-hour #cboAds{display:none!important}
+/* ===== Aba POR HORA (cartões leves, mobile-first) ===== */
+#mdb .hr-row{border:1px solid var(--ub-line2);border-radius:11px;margin-bottom:9px;background:#fff;overflow:hidden}
+#mdb .hr-hd{display:flex;align-items:center;gap:10px;padding:11px 13px;cursor:pointer;user-select:none}
+#mdb .hr-hd:hover{background:#f6f8fa}
+#mdb .hr-h{font-size:14px;font-weight:800;color:#0d1117;min-width:92px;flex:0 0 auto}
+#mdb .hr-head-nums{display:flex;gap:14px;flex-wrap:wrap;flex:1;min-width:0}
+#mdb .hr-hn{display:flex;flex-direction:column;line-height:1.15}
+#mdb .hr-hn b{font-size:13px;font-weight:800;color:#0d1117}
+#mdb .hr-hn span{font-size:9px;color:#8a929b;text-transform:uppercase;letter-spacing:.03em;font-weight:700}
+#mdb .hr-chev{margin-left:auto;color:#0969da;font-weight:800;flex:0 0 auto;font-size:13px}
+#mdb .hr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px;padding:0 13px 12px}
+#mdb .hr-tile{background:#f4f6f8;border-radius:8px;padding:7px 8px;min-width:0}
+#mdb .hr-tile .l{font-size:9px;color:#8a929b;text-transform:uppercase;letter-spacing:.02em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mdb .hr-tile .v{font-size:13px;font-weight:800;color:#0d1117;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mdb .hr-camps{padding:4px 13px 12px;border-top:1px dashed var(--ub-line2);background:#fbfcfd}
+#mdb .hr-camp{padding:9px 0;border-bottom:1px solid var(--ub-line2)}
+#mdb .hr-camp:last-child{border-bottom:none}
+#mdb .hr-camp-nm{font-size:12px;font-weight:700;color:#0d1117;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mdb .hr-empty{padding:9px 13px;color:var(--ub-mut);font-size:12px}
+#mdb .hr-row.zero .hr-h{color:#99a1ab}
+#mdb .hr-row.zero .hr-head-nums{opacity:.55}
 #mdb .drill-sec{font-size:12px;color:var(--ub-mut);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin:4px 0 10px}
 #mdb .drill-row-click{cursor:pointer}
 #mdb .drill-row-click:hover td{background:#eef3ff!important}
@@ -475,6 +496,7 @@ html,body{background:var(--ub-bg)!important}
       <button class="st" data-sub="sets" id="stSets" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Conjuntos</button>
       <span class="chip" id="chipSets"><b>0</b>&nbsp;item <span class="x" data-clear="sets">&times;</span></span>
       <button class="st" data-sub="ads" id="stAds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg> An&uacute;ncios</button>
+      <button class="st" data-sub="hour" id="stHour" title="Acompanhamento das campanhas HORA A HORA (hoje, horário de Brasília)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Por hora</button>
     </div>
     <!-- Cards de métrica (período selecionado) -->
     <div class="metrics" id="cboMetrics"></div>
@@ -517,6 +539,7 @@ html,body{background:var(--ub-bg)!important}
     <div id="cboCards" class="cbo-cards"><div class="ld" style="padding:30px"><span class="spin"></span> Carregando campanhas&hellip;</div></div>
     <div id="cboSets"><div class="card udb-panel" style="margin-bottom:14px"><div class="udb-panelhd"><h2 class="udb-h2" id="setsTitle">Conjuntos</h2><span class="udb-badge" style="background:#eef3ff;color:var(--ub-blue);border-color:#d4e2ff">das campanhas selecionadas</span><div class="udb-tb"><span id="setsSelInfo" style="font-size:12px;color:var(--ub-ink2)"></span><button class="btn" id="setsPause" style="display:none;border-color:var(--ub-red);color:var(--ub-red)">&#9208; Pausar</button><button class="btn" id="setsActivate" style="display:none;border-color:var(--ub-green-d);color:var(--ub-green-d)">&#9654; Ativar</button></div></div><div id="setsBody"></div></div></div>
     <div id="cboAds"><div class="card udb-panel" style="margin-bottom:14px"><div class="udb-panelhd"><h2 class="udb-h2" id="adsTitle">An&uacute;ncios</h2><span class="udb-badge" style="background:#eef3ff;color:var(--ub-blue);border-color:#d4e2ff">dos conjuntos selecionados</span><div class="udb-tb"><span id="adsSelInfo" style="font-size:12px;color:var(--ub-ink2)"></span><button class="btn" id="adsPause" style="display:none;border-color:var(--ub-red);color:var(--ub-red)">&#9208; Pausar</button><button class="btn" id="adsActivate" style="display:none;border-color:var(--ub-green-d);color:var(--ub-green-d)">&#9654; Ativar</button></div></div><div id="adsBody"></div></div></div>
+    <div id="cboHour"><div class="card udb-panel" style="margin-bottom:14px"><div class="udb-panelhd"><h2 class="udb-h2">Por hora &middot; hoje</h2><span class="udb-badge" style="background:#eef3ff;color:var(--ub-blue);border-color:#d4e2ff">horário de Brasília</span><div class="udb-tb"><span id="hourInfo" style="font-size:12px;color:var(--ub-ink2)"></span><button class="btn" id="hourReload" title="Atualizar os dados por hora">&#8635; Atualizar</button></div></div><div id="hourBody"><div class="ld" style="padding:20px"><span class="spin"></span> Abra a aba para carregar.</div></div></div></div>
     <div class="tbl-wrap cbo-table">
       <table>
         <thead>
@@ -3399,7 +3422,7 @@ html,body{background:var(--ub-bg)!important}
     cboLoading = false; cboLoaded = true;
     if (typeof _topAds !== 'undefined') { _topAds.rows = null; _topAds.period = null; } /* dados novos -> recarrega top ads */
     /* reset do drill (seleção) ao recarregar as campanhas */
-    if (typeof _dd !== 'undefined') { _dd.camps = []; _dd.adsets = []; var _pc=document.getElementById('tab-cbo'); if(_pc) _pc.classList.remove('sub-sets','sub-ads'); document.querySelectorAll('#cboSub .st').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-sub')==='camp'); }); if(typeof ddChips==='function') ddChips(); }
+    if (typeof _dd !== 'undefined') { _dd.camps = []; _dd.adsets = []; var _pc=document.getElementById('tab-cbo'); if(_pc) _pc.classList.remove('sub-sets','sub-ads','sub-hour'); document.querySelectorAll('#cboSub .st').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-sub')==='camp'); }); if(typeof ddChips==='function') ddChips(); }
     var spR = document.getElementById('spinResumo'); if (spR) spR.style.display = 'none';
     renderResumo();
   }
@@ -3759,11 +3782,116 @@ html,body{background:var(--ub-bg)!important}
   function ddCamps(){ return _dd.camps.map(function(i){ return cboData[i]; }).filter(Boolean); }
   function ddSub(sub){
     var pane=document.getElementById('tab-cbo'); if(!pane) return;
-    pane.classList.remove('sub-sets','sub-ads');
-    if(sub==='sets') pane.classList.add('sub-sets'); else if(sub==='ads') pane.classList.add('sub-ads');
+    pane.classList.remove('sub-sets','sub-ads','sub-hour');
+    if(sub==='sets') pane.classList.add('sub-sets'); else if(sub==='ads') pane.classList.add('sub-ads'); else if(sub==='hour') pane.classList.add('sub-hour');
     document.querySelectorAll('#cboSub .st').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-sub')===sub); });
-    if(sub==='sets') renderSetsView(); else if(sub==='ads') renderAdsView();
+    if(sub==='sets') renderSetsView(); else if(sub==='ads') renderAdsView(); else if(sub==='hour') renderHourlyView();
     try{ document.getElementById('cboSub').scrollIntoView({block:'start'}); }catch(e){}
+  }
+  /* ===== ABA "POR HORA" (hoje, horário de Brasília) =====
+     LEVE: 1 chamada por CONTA com breakdown `hourly_stats_aggregated_by_advertiser_time_zone` (gasto/impr/cliques/IC
+     das 24h de TODAS as campanhas da conta) — nada de loop por campanha. Vendas/faturamento por hora saem do postback
+     (`/pbsales` já cacheado, campo `vendas` c/ hora `t`). Converte a hora da conta -> Brasília pelo offset da conta. */
+  var _hourData = { loaded:false, at:0, day:'', meta:{}, sales:{} };
+  function _brDayH(){ return new Date(Date.now()-3*3600000).toISOString().slice(0,10); }
+  function loadHourly(){
+    var day=_brDayH();
+    var accts={};
+    (cboData||[]).forEach(function(c){ if(c && c._acctId && c._tk && !accts[c._acctId]) accts[c._acctId]={ tk:c._tk, off:(c._acctOffset!=null?+c._acctOffset:-3) }; });
+    var tr='time_range='+encodeURIComponent(JSON.stringify({ since:day, until:day }));
+    var validCid={}; (cboData||[]).forEach(function(c){ if(c&&c.id) validCid[String(c.id)]=1; });
+    var meta={}, sales={};
+    function addM(hh,cid,sp,im,lc,ic,icq){ if(!validCid[cid])return; if(!meta[hh])meta[hh]={}; if(!meta[hh][cid])meta[hh][cid]={spend:0,impr:0,clicks:0,ic:0,icq:0}; var t=meta[hh][cid]; t.spend+=sp;t.impr+=im;t.clicks+=lc;t.ic+=ic;t.icq+=icq; }
+    var jobs=Object.keys(accts).map(function(aid){
+      var tk=accts[aid].tk, shift=(-3)-(accts[aid].off); /* hora da conta -> hora de Brasília */
+      var aidc=String(aid).replace(/^act_/,'');
+      return fjPagedR(API+'/act_'+aidc+'/insights?level=campaign&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&'+tr+'&fields=campaign_id,spend,impressions,inline_link_clicks,actions&limit=500&access_token='+tk)
+        .then(function(rows){ (rows||[]).forEach(function(r){
+          var hn=parseInt(String(r.hourly_stats_aggregated_by_advertiser_time_zone||'').slice(0,2),10); if(isNaN(hn))return;
+          var bh=((hn+shift)%24+24)%24, hh=(bh<10?'0':'')+bh;
+          addM(hh, String(r.campaign_id||''), parseFloat(r.spend)||0, parseInt(r.impressions)||0, parseInt(r.inline_link_clicks)||0, metaIC(r.actions), metaICQ(r.actions));
+        }); })
+        .catch(function(){});
+    });
+    var u=getPbUrl();
+    var sJob = u ? fetch(u+'/pbsales?since='+day+'&until='+day,{headers:{'Accept':'application/json'}}).then(function(r){return r.json();}).then(function(d){
+      ((d&&d.vendas)||[]).forEach(function(v){ if(v.refund)return; var t=(v.t&&v.t>0)?v.t:0; if(!t)return; var cid=String(v.camp||''); if(!validCid[cid])return; var hh=new Date(t-3*3600000).toISOString().slice(11,13); if(!sales[hh])sales[hh]={}; if(!sales[hh][cid])sales[hh][cid]={sales:0,rev:0}; sales[hh][cid].sales++; sales[hh][cid].rev+=(parseFloat(v.valor)||0); });
+    }).catch(function(){}) : Promise.resolve();
+    return Promise.all(jobs.concat([sJob])).then(function(){ _hourData={ loaded:true, at:Date.now(), day:day, meta:meta, sales:sales }; });
+  }
+  function _hrCalc(b){
+    var spend=b.spend||0, sales=b.sales||0, rev=b.rev||0, ic=b.ic||0, icq=b.icq||0, clicks=b.clicks||0, impr=b.impr||0;
+    return { spend:spend, sales:sales, rev:rev, ic:ic, icq:icq, clicks:clicks, impr:impr,
+      cpa: sales>0?spend/sales:0, roas: spend>0?rev/spend:0, lucro: rev-spend, cpi: ic>0?spend/ic:0,
+      cc: ic>0?(sales/ic*100):0, cpc: clicks>0?spend/clicks:0, ctr: impr>0?(clicks/impr*100):0, cpm: impr>0?(spend/impr*1000):0 };
+  }
+  function _hrTiles(c){
+    function _n(v){ try{return (v||0).toLocaleString('pt-BR');}catch(e){return ''+(v||0);} }
+    function _pct(v){ return (v||0).toFixed(1).replace('.',',')+'%'; }
+    function _x(v){ return (v||0).toFixed(2).replace('.',','); }
+    function t(l,v){ return '<div class="hr-tile"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>'; }
+    var lc = c.lucro>=0?'#1a7f37':'#cf222e';
+    var rc = c.roas>=1.5?'#1a7f37':(c.roas>=1.3?'#9a6700':(c.roas>0?'#cf222e':'#0d1117'));
+    return t('Gasto', fmtUSD(c.spend)) + t('Vendas', _n(c.sales)) + t('Faturam.', fmtUSD(c.rev))
+      + '<div class="hr-tile"><div class="l">Lucro</div><div class="v" style="color:'+lc+'">'+fmtUSD(c.lucro)+'</div></div>'
+      + '<div class="hr-tile"><div class="l">ROAS</div><div class="v" style="color:'+rc+'">'+(c.roas>0?_x(c.roas):'—')+'</div></div>'
+      + t('CPA', c.cpa>0?fmtUSD(c.cpa):'—') + t('IC', _n(c.ic)) + t('ICq', _n(c.icq)) + t('CPI', c.cpi>0?fmtUSD(c.cpi):'—')
+      + t('CC', c.ic>0?_pct(c.cc):'—') + t('Cliques', _n(c.clicks)) + t('CPC', c.cpc>0?fmtUSD(c.cpc):'—')
+      + t('CTR', c.impr>0?_pct(c.ctr):'—') + t('CPM', c.impr>0?fmtUSD(c.cpm):'—') + t('Impr.', _n(c.impr));
+  }
+  function renderHourlyView(){
+    var box=document.getElementById('hourBody'); if(!box) return;
+    if(!cboData || !cboData.length){ box.innerHTML='<div class="hr-empty">Carregue as campanhas primeiro (aba <b>Campanhas</b>).</div>'; return; }
+    if(!_hourData.loaded){
+      box.innerHTML='<div class="ld" style="padding:20px"><span class="spin"></span> Carregando dados por hora&hellip;</div>';
+      loadHourly().then(function(){ renderHourlyView(); }).catch(function(){ box.innerHTML='<div class="hr-empty">Não consegui carregar. Toque em <b>Atualizar</b>.</div>'; });
+      return;
+    }
+    var campName={}; (cboData||[]).forEach(function(c){ if(c&&c.id) campName[String(c.id)]=c.name||c.id; });
+    var meta=_hourData.meta||{}, sales=_hourData.sales||{};
+    var nowH=parseInt(new Date(Date.now()-3*3600000).toISOString().slice(11,13),10);
+    function _nn(v){ try{return (v||0).toLocaleString('pt-BR');}catch(e){return ''+(v||0);} }
+    function _xx(v){ return (v||0).toFixed(2).replace('.',','); }
+    var html='';
+    for(var h=0; h<24; h++){
+      var hh=(h<10?'0':'')+h, h2=(h+1)%24;
+      var cids={}; Object.keys(meta[hh]||{}).forEach(function(k){cids[k]=1;}); Object.keys(sales[hh]||{}).forEach(function(k){cids[k]=1;});
+      var tot={spend:0,impr:0,clicks:0,ic:0,icq:0,sales:0,rev:0}, perCamp=[];
+      Object.keys(cids).forEach(function(cid){
+        var m=(meta[hh]&&meta[hh][cid])||{}, s=(sales[hh]&&sales[hh][cid])||{};
+        var b={spend:m.spend||0,impr:m.impr||0,clicks:m.clicks||0,ic:m.ic||0,icq:m.icq||0,sales:s.sales||0,rev:s.rev||0};
+        tot.spend+=b.spend;tot.impr+=b.impr;tot.clicks+=b.clicks;tot.ic+=b.ic;tot.icq+=b.icq;tot.sales+=b.sales;tot.rev+=b.rev;
+        perCamp.push({cid:cid,b:b});
+      });
+      var c=_hrCalc(tot);
+      var isZero=(tot.spend<=0 && tot.sales<=0 && tot.ic<=0 && tot.impr<=0);
+      perCamp.sort(function(a,b){ return (b.b.spend||0)-(a.b.spend||0); });
+      var nowTag=(h===nowH)?' <span style="font-size:9px;color:#005AE3;font-weight:800">AGORA</span>':'';
+      var rc=(c.roas>=1.5?'#1a7f37':(c.roas>=1.3?'#9a6700':(c.roas>0?'#cf222e':'#0d1117')));
+      html+='<div class="hr-row'+(isZero?' zero':'')+'">'
+        + '<div class="hr-hd" data-htgl="'+hh+'">'
+          + '<div class="hr-h">'+hh+'h&ndash;'+(h2<10?'0':'')+h2+'h'+nowTag+'</div>'
+          + '<div class="hr-head-nums">'
+            + '<div class="hr-hn"><b>'+fmtUSD(c.spend)+'</b><span>Gasto</span></div>'
+            + '<div class="hr-hn"><b>'+_nn(c.sales)+'</b><span>Vendas</span></div>'
+            + '<div class="hr-hn"><b>'+fmtUSD(c.rev)+'</b><span>Fat.</span></div>'
+            + '<div class="hr-hn"><b style="color:'+rc+'">'+(c.roas>0?_xx(c.roas):'—')+'</b><span>ROAS</span></div>'
+          + '</div><div class="hr-chev">▾</div>'
+        + '</div>'
+        + '<div class="hr-grid">'+_hrTiles(c)+'</div>'
+        + '<div class="hr-camps" style="display:none" data-hcamps="'+hh+'">'
+          + (perCamp.length ? perCamp.map(function(pc){ var nm=String(campName[pc.cid]||pc.cid); return '<div class="hr-camp"><div class="hr-camp-nm" title="'+nm.replace(/"/g,'&quot;')+'">'+nm.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div><div class="hr-grid" style="padding:0">'+_hrTiles(_hrCalc(pc.b))+'</div></div>'; }).join('') : '<div class="hr-empty">Sem campanha nesta hora.</div>')
+        + '</div>'
+      + '</div>';
+    }
+    box.innerHTML=html;
+    box.querySelectorAll('.hr-hd').forEach(function(hd){
+      hd.addEventListener('click', function(){
+        var hh=hd.getAttribute('data-htgl'), camps=box.querySelector('[data-hcamps="'+hh+'"]'), chev=hd.querySelector('.hr-chev');
+        if(camps){ var open=camps.style.display!=='none'; camps.style.display=open?'none':'block'; if(chev) chev.textContent=open?'▾':'▴'; }
+      });
+    });
+    var info=document.getElementById('hourInfo'); if(info){ try{ info.textContent='atualizado '+new Date(_hourData.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }catch(e){} }
   }
   function ddChips(){
     var cC=_dd.camps.length, cS=_dd.adsets.length;
@@ -4030,10 +4158,8 @@ html,body{background:var(--ub-bg)!important}
     det.setAttribute('data-detfor', i); det.className = 'cbo-det-row';
     det.innerHTML = '<td colspan="31" style="background:#f6f8fa;padding:10px 14px;border-bottom:2px solid #d0d7de">'
       + '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">'
-      +   '<button class="pill on" data-detmode="ad" data-i="'+i+'">Por anúncio</button>'
-      +   '<button class="pill" data-detmode="country" data-i="'+i+'">Por país</button>'
-      +   (ISOLATED ? '<button class="pill" data-detmode="hour" data-i="'+i+'">Por hora</button>' : '')
-      +   '<span style="font-size:10px;color:#57606a">métricas do Meta no período selecionado</span>'
+      +   '<span class="pill on" style="cursor:default">Por anúncio</span>'
+      +   '<span style="font-size:10px;color:#57606a">métricas do Meta · <b>por hora</b> agora fica na aba &quot;Por hora&quot;</span>'
       + '</div>'
       + '<div id="cbodet_'+i+'" style="font-size:12px;overflow-x:auto"><span class="spin"></span> carregando…</div>'
       + '</td>';
@@ -6077,6 +6203,7 @@ html,body{background:var(--ub-bg)!important}
     document.querySelectorAll('#cboSub .chip .x').forEach(function(x){ x.addEventListener('click', function(ev){ ev.stopPropagation(); ddClear(this.getAttribute('data-clear')); }); });
     var sp=document.getElementById('setsPause'); if(sp) sp.addEventListener('click', function(){ ddBulk('set','PAUSED'); });
     var sa=document.getElementById('setsActivate'); if(sa) sa.addEventListener('click', function(){ ddBulk('set','ACTIVE'); });
+    var hr=document.getElementById('hourReload'); if(hr) hr.addEventListener('click', function(){ _hourData.loaded=false; renderHourlyView(); });
   })();
   /* PAUSAR/ATIVAR TUDO (so campanhas com CBO no nome). Age nas campanhas JA carregadas (cboData). */
   function bulkCBOStatus(newStatus) {
