@@ -4289,19 +4289,28 @@ html,body{overscroll-behavior-y:none}
       var vendHead = ISOLATED ? '<th>Vendas</th><th>Fat.</th>' : '';
       var head = (mode === 'country')
         ? '<tr><th style="text-align:left">País</th><th>Gasto</th><th>Impressões</th><th>Cliques</th>'+vendHead+'<th>IC</th><th>CPC</th><th>CTR</th></tr>'
-        : '<tr><th style="text-align:left">Anúncio</th><th>ID do anúncio</th><th>Gasto</th><th>Impressões</th><th>Cliques</th>'+vendHead+'<th>IC</th><th>CPC</th><th>CTR</th></tr>';
+        : '<tr><th style="text-align:left">Anúncio</th><th>ID do anúncio</th><th>Impressões</th><th>Cliques</th><th>Gasto</th>'+vendHead+'<th>IC</th><th title="ICq = dados de pagamento (AddPaymentInfo) do pixel do Meta">ICq</th><th title="CC = Conversão de Checkout = Vendas / IC">CC</th><th>CPC</th><th>CTR</th></tr>';
       var body = rows.map(function(r){
         var spend = parseFloat(r.spend)||0, imp = parseInt(r.impressions)||0, clk = parseInt(r.clicks)||0, cpc = parseFloat(r.cpc)||0, ctr = parseFloat(r.ctr)||0;
         var keyv = (mode === 'country') ? String(r.country||'').toUpperCase() : String(r.ad_id||'');
         /* IC = clique no botão da VTurb por AD (Dash 2); se não houver, cai no IC do Meta (actions). */
         var vtAd = (mode !== 'country') ? vt[keyv] : null;
         var ic = (vtAd && vtAd.clicks != null) ? vtAd.clicks : getIC(r.actions);
+        var icq = metaICQ(r.actions);
         var pv = pbMap[keyv] || { sales:0, revenue:0 };
+        var cc = ic > 0 ? ((pv.sales||0) / ic * 100) : 0;
         var vendCell = ISOLATED ? ('<td style="font-weight:600'+(pv.sales>0?';color:#1a7f37':'')+'">'+(pv.sales||0)+'</td><td'+(pv.revenue>0?' style="color:#1a7f37"':'')+'>'+(pv.revenue>0?fmtUSD(pv.revenue):'—')+'</td>') : '';
-        var tail = vendCell + '<td'+(ic>0?' style="font-weight:600"':'')+'>'+ic.toLocaleString('pt-BR')+'</td><td>'+fmtUSD(cpc)+'</td><td>'+ctr.toFixed(2).replace('.',',')+'%</td>';
-        var pre = '<td>'+fmtUSD(spend)+'</td><td>'+imp.toLocaleString('pt-BR')+'</td><td>'+clk.toLocaleString('pt-BR')+'</td>';
-        if (mode === 'country') return '<tr><td style="text-align:left;font-weight:600">'+(r.country||'?')+'</td>'+pre+tail+'</tr>';
-        return '<tr><td style="text-align:left;max-width:220px;white-space:normal">'+esc(r.ad_name||'(sem nome)')+'</td><td style="font-size:10px;color:#57606a">'+(r.ad_id||'')+'</td>'+pre+tail+'</tr>';
+        if (mode === 'country') {
+          var preC = '<td>'+fmtUSD(spend)+'</td><td>'+imp.toLocaleString('pt-BR')+'</td><td>'+clk.toLocaleString('pt-BR')+'</td>';
+          var tailC = vendCell + '<td'+(ic>0?' style="font-weight:600"':'')+'>'+ic.toLocaleString('pt-BR')+'</td><td>'+fmtUSD(cpc)+'</td><td>'+ctr.toFixed(2).replace('.',',')+'%</td>';
+          return '<tr><td style="text-align:left;font-weight:600">'+(r.country||'?')+'</td>'+preC+tailC+'</tr>';
+        }
+        /* Por anúncio: Impressões · Cliques · GASTO (colado nas vendas) · Vendas · Fat. · IC · ICq · CC · CPC · CTR */
+        var icCell = '<td'+(ic>0?' style="font-weight:600"':'')+'>'+ic.toLocaleString('pt-BR')+'</td>';
+        var icqCell = '<td'+(icq>0?' style="font-weight:600"':'')+'>'+icq.toLocaleString('pt-BR')+'</td>';
+        var ccCell = '<td'+(cc>0?' style="font-weight:600;color:#1a7f37"':'')+'>'+(ic>0?cc.toFixed(1).replace('.',',')+'%':'—')+'</td>';
+        var adCells = '<td>'+imp.toLocaleString('pt-BR')+'</td><td>'+clk.toLocaleString('pt-BR')+'</td><td style="font-weight:600">'+fmtUSD(spend)+'</td>'+vendCell+icCell+icqCell+ccCell+'<td>'+fmtUSD(cpc)+'</td><td>'+ctr.toFixed(2).replace('.',',')+'%</td>';
+        return '<tr><td style="text-align:left;max-width:220px;white-space:normal">'+esc(r.ad_name||'(sem nome)')+'</td><td style="font-size:10px;color:#57606a">'+(r.ad_id||'')+'</td>'+adCells+'</tr>';
       }).join('');
       box.innerHTML = '<table class="det-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>'
         + (ISOLATED ? '<div style="font-size:10px;color:#57606a;margin-top:4px">Vendas/Fat. = postback (JVZoo+Cartpanda) · IC = clique no botão (VTurb) por AD; por país o IC vem do Meta. Vendas/AD histórico dependem do re-envio com utm_content.</div>' : '');
