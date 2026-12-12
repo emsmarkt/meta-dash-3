@@ -5684,6 +5684,18 @@ html,body{background:var(--ub-bg)!important}
       var body=delta===1?('+'+fmtMoney(revDelta)+' em faturamento'):(delta+' vendas · +'+fmtMoney(revDelta));
       pushNotif(title, body); addNotif({ t:Date.now(), n:delta, rev:revDelta, title:title, body:body });
     }
+    /* momento em que o app abriu — vendas ANTERIORES a isso entram na lista SEM som (catch-up); as que caem
+       DEPOIS (ao vivo) tocam o som. */
+    var APP_OPEN_TS = Date.now();
+    /* hora_BR ("HH:MM") + dia (AAAA-MM-DD, horário BR) -> timestamp ms real (BR = UTC-3). */
+    function tsFromDayHora(day, hora){
+      if(!day || !hora || hora.indexOf(':')<0) return Date.now();
+      var base = Date.parse(day+'T'+hora+':00Z'); if(!isFinite(base)) return Date.now();
+      return base + 3*3600000;
+    }
+    /* RECONCILIA a lista de notificações com as vendas REAIS do dia (endpoint /pbraw: cada venda com saleId e
+       hora_BR). Assim: (1) NENHUMA venda some (inclui as de antes de abrir o app e os UPSELLS); (2) a hora exibida
+       é a da VENDA, não a de quando abriu o app; (3) dedup por saleId -> nunca duplica. Som só p/ venda ao vivo. */
     function poll(){
       try {
         if (typeof getPbUrl!=='function') return;
@@ -5693,16 +5705,24 @@ html,body{background:var(--ub-bg)!important}
         fetch(u+'/pbsales?since='+day+'&until='+day,{headers:{'Accept':'application/json'}})
           .then(function(r){ return r.json(); })
           .then(function(d){
-            var by=(d&&d.byCamp)||{}, totSales=0, totRev=0;
-            Object.keys(by).forEach(function(k){ totSales+=(by[k].sales||0); totRev+=(by[k].revenue||0); });
-            var prev=null; try { prev=JSON.parse(localStorage.getItem(LS_SEEN)||'null'); } catch(e){}
-            /* MARCA D'ÁGUA: só notifica quando o total PASSA do máximo já visto hoje. Assim, se o /pbsales
-               cair p/ 0 (ex.: worker com erro) e voltar, NÃO re-notifica a mesma venda (fim do duplicado). */
-            var pmax = prev ? (prev.max!=null ? prev.max : (prev.sales||0)) : null;
-            var pmaxRev = prev ? (prev.maxRev!=null ? prev.maxRev : (prev.rev||0)) : 0;
-            if (pmax!=null && totSales > pmax){ onNewSales(totSales - pmax, Math.max(0, totRev - pmaxRev)); }
-            var nmax = Math.max(pmax!=null?pmax:0, totSales), nmaxRev = Math.max(pmaxRev, totRev);
-            localStorage.setItem(LS_SEEN, JSON.stringify({ sales:totSales, rev:totRev, max:nmax, maxRev:nmaxRev }));
+            var vendas=(d&&d.vendas)||[]; if(!vendas.length) return;
+            var list=getList(), have={}; list.forEach(function(x){ if(x&&x.sid) have[x.sid]=1; });
+            var added=0, liveRev=0, liveN=0;
+            vendas.forEach(function(v){
+              if(v.refund) return;
+              var sid='sale-'+(v.saleId||'');
+              if(!v.saleId || have[sid]) return;
+              var t=(v.t&&v.t>0)?v.t:tsFromDayHora(day, v.hora_BR), rev=parseFloat(v.valor)||0, isUp=/upsell/i.test(v.type||'');
+              list.unshift({ t:t, sid:sid, title:'💰 Nova venda!'+(isUp?' (upsell)':''), body:'+'+fmtMoney(rev)+' em faturamento' });
+              have[sid]=1; added++;
+              if(t >= APP_OPEN_TS-4000){ liveN++; liveRev+=rev; }
+            });
+            if(added){
+              list.sort(function(a,b){ return (b.t||0)-(a.t||0); });
+              setList(list); setUnread(getUnread()+added);
+              if(liveN>0){ playCash(); pushNotif('💰 '+(liveN===1?'Nova venda!':liveN+' novas vendas!'), liveN===1?('+'+fmtMoney(liveRev)+' em faturamento'):(liveN+' vendas · +'+fmtMoney(liveRev))); }
+              if(curTab==='notif'){ renderList(); markRead(); }
+            }
           }).catch(function(){});
       } catch(e){}
     }
@@ -5896,7 +5916,9 @@ html,body{background:var(--ub-bg)!important}
     setTimeout(pollAcct, 15000); setInterval(pollAcct, 300000); /* status da conta: 15s após abrir, depois a cada 5 min */
     /* vendas que chegaram por push com o app FECHADO: puxa p/ a lista ao abrir e ao voltar o foco. */
     drainPendingSales();
-    try{ document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') drainPendingSales(); }); }catch(e){}
+    try{ document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible'){ drainPendingSales(); poll(); } }); }catch(e){}
+    /* re-inscreve no push a cada abertura (se já autorizado) p/ manter a inscrição fresca -> push chega c/ app fechado. */
+    try{ if(('Notification' in window) && Notification.permission==='granted') setTimeout(function(){ subscribeForPush(); }, 2500); }catch(e){}
   })();
   /* Controles do painel de Historico */
   var histSrchEl = document.getElementById('histSrch');

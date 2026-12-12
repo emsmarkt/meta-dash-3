@@ -1,5 +1,18 @@
 /* Scalefy — Service Worker (PWA + Web Push) */
-var SW_VERSION = 'scalefy-sw-4';
+var SW_VERSION = 'scalefy-sw-5';
+
+/* Guarda a venda (push) p/ o app mostrar na LISTA quando abrir — o SW não acessa o localStorage da página.
+   Store IndexedDB 'pending' (keyPath id = tag da venda, dedupa re-push). */
+function idbPutSale(sale){
+  return new Promise(function(res){
+    try{
+      var r = indexedDB.open('scalefy', 1);
+      r.onupgradeneeded = function(){ var db=r.result; if(!db.objectStoreNames.contains('pending')) db.createObjectStore('pending',{keyPath:'id'}); };
+      r.onsuccess = function(){ try{ var db=r.result; if(!db.objectStoreNames.contains('pending')){ res(); return; } var tx=db.transaction('pending','readwrite'); tx.objectStore('pending').put(sale); tx.oncomplete=function(){ res(); }; tx.onerror=function(){ res(); }; }catch(e){ res(); } };
+      r.onerror = function(){ res(); };
+    }catch(e){ res(); }
+  });
+}
 
 self.addEventListener('install', function(e){ self.skipWaiting(); });
 self.addEventListener('activate', function(e){ e.waitUntil(self.clients.claim()); });
@@ -24,13 +37,20 @@ self.addEventListener('push', function(event){
     requireInteraction: true, /* mantém na tela até o toque (não some sozinha). */
     data: data
   };
-  /* mostra a notificação E avisa o app aberto (foreground) p/ tocar o som escolhido (cash.mp3/custom). */
-  event.waitUntil(Promise.all([
-    self.registration.showNotification(title, opts),
+  /* mostra a notificação; se tem app ABERTO avisa p/ tocar o som (poll cuida da lista); se NÃO tem
+     (app fechado), GUARDA a venda p/ entrar na lista quando o app abrir. */
+  event.waitUntil(
     self.clients.matchAll({ type:'window', includeUncontrolled:true }).then(function(list){
-      list.forEach(function(c){ try { c.postMessage({ type:'sale-sound', data: data }); } catch(e){} });
+      var tasks = [ self.registration.showNotification(title, opts) ];
+      if (list.length) {
+        list.forEach(function(c){ try { c.postMessage({ type:'sale-sound', data: data }); } catch(e){} });
+      } else {
+        var sid = data.tag || ('sale-' + Date.now());
+        tasks.push(idbPutSale({ id: sid, t: Date.now(), title: title, body: opts.body || '', tag: sid }));
+      }
+      return Promise.all(tasks);
     })
-  ]));
+  );
 });
 
 /* Clicar na notificação abre/foca o dash */
