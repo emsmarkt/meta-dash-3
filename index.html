@@ -380,6 +380,24 @@ html,body{background:var(--ub-bg)!important}
 #mdb .hr-empty{padding:9px 13px;color:var(--ub-mut);font-size:12px}
 #mdb .hr-row.zero .hr-h{color:#99a1ab}
 #mdb .hr-row.zero .hr-head-nums{opacity:.55}
+/* fundo da hora: verde se fechou no LUCRO, vermelho se fechou no PREJUÍZO */
+#mdb .hr-row.prof{background:#e7f7ec;border-color:#9ad8ab}
+#mdb .hr-row.prof .hr-hd:hover{background:#dcf1e3}
+#mdb .hr-row.loss{background:#fdeceb;border-color:#f3b4af}
+#mdb .hr-row.loss .hr-hd:hover{background:#fbdfdd}
+/* ===== Fases do dia (Madrugada/Manhã/Tarde/Noite) ===== */
+#mdb .hr-phase{border:1px solid var(--ub-line2);border-radius:13px;margin-bottom:11px;background:#fff;overflow:hidden}
+#mdb .hr-phase.prof{background:#e7f7ec;border-color:#9ad8ab}
+#mdb .hr-phase.loss{background:#fdeceb;border-color:#f3b4af}
+#mdb .hr-phase.zero .hp-nm{color:#99a1ab}
+#mdb .hr-phase.zero .hr-head-nums{opacity:.55}
+#mdb .hp-hd{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;user-select:none}
+#mdb .hp-hd:hover{background:rgba(0,0,0,.035)}
+#mdb .hp-nm{font-size:15px;font-weight:800;color:#0d1117;min-width:104px;flex:0 0 auto;line-height:1.15}
+#mdb .hp-nm small{display:block;font-size:10px;color:#8a929b;font-weight:700;margin-top:1px}
+#mdb .hp-hours{padding:7px 10px 10px;border-top:1px dashed var(--ub-line2)}
+#mdb .hp-hours .hr-row{margin-bottom:7px}
+#mdb .hp-hours .hr-row:last-child{margin-bottom:0}
 #mdb .drill-sec{font-size:12px;color:var(--ub-mut);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin:4px 0 10px}
 #mdb .drill-row-click{cursor:pointer}
 #mdb .drill-row-click:hover td{background:#eef3ff!important}
@@ -3895,9 +3913,22 @@ html,body{overscroll-behavior-y:none}
     var nowH=parseInt(new Date(Date.now()-3*3600000).toISOString().slice(11,13),10);
     function _nn(v){ try{return (v||0).toLocaleString('pt-BR');}catch(e){return ''+(v||0);} }
     function _xx(v){ return (v||0).toFixed(2).replace('.',','); }
-    var html='';
+    function _pad(n){ return (n<10?'0':'')+n; }
+    function _rcol(roas){ return roas>=1.5?'#1a7f37':(roas>=1.3?'#9a6700':(roas>0?'#cf222e':'#0d1117')); }
+    /* mood pelo LUCRO (fat−gasto): verde lucro, vermelho prejuízo, neutro sem atividade */
+    function _mood(o){ return (o.spend<=0 && o.sales<=0 && o.ic<=0 && o.impr<=0) ? ' zero' : ((o.rev-o.spend)>0 ? ' prof' : ((o.rev-o.spend)<0 ? ' loss' : '')); }
+    function _headNums(c){
+      return '<div class="hr-head-nums">'
+        + '<div class="hr-hn"><b>'+fmtUSD(c.spend)+'</b><span>Gasto</span></div>'
+        + '<div class="hr-hn"><b>'+_nn(c.sales)+'</b><span>Vendas</span></div>'
+        + '<div class="hr-hn"><b>'+fmtUSD(c.rev)+'</b><span>Fat.</span></div>'
+        + '<div class="hr-hn"><b style="color:'+_rcol(c.roas)+'">'+(c.roas>0?_xx(c.roas):'—')+'</b><span>ROAS</span></div>'
+      + '</div>';
+    }
+    /* ---- buckets de cada hora (0..23) ---- */
+    var H={};
     for(var h=0; h<24; h++){
-      var hh=(h<10?'0':'')+h, h2=(h+1)%24;
+      var hh=_pad(h);
       var cids={}; Object.keys(meta[hh]||{}).forEach(function(k){cids[k]=1;}); Object.keys(sales[hh]||{}).forEach(function(k){cids[k]=1;});
       var tot={spend:0,impr:0,clicks:0,ic:0,icq:0,sales:0,rev:0}, perCamp=[];
       Object.keys(cids).forEach(function(cid){
@@ -3906,30 +3937,62 @@ html,body{overscroll-behavior-y:none}
         tot.spend+=b.spend;tot.impr+=b.impr;tot.clicks+=b.clicks;tot.ic+=b.ic;tot.icq+=b.icq;tot.sales+=b.sales;tot.rev+=b.rev;
         perCamp.push({cid:cid,b:b});
       });
-      var c=_hrCalc(tot);
-      var isZero=(tot.spend<=0 && tot.sales<=0 && tot.ic<=0 && tot.impr<=0);
       perCamp.sort(function(a,b){ return (b.b.spend||0)-(a.b.spend||0); });
-      var nowTag=(h===nowH)?' <span style="font-size:9px;color:#005AE3;font-weight:800">AGORA</span>':'';
-      var rc=(c.roas>=1.5?'#1a7f37':(c.roas>=1.3?'#9a6700':(c.roas>0?'#cf222e':'#0d1117')));
-      html+='<div class="hr-row'+(isZero?' zero':'')+'">'
+      H[hh]={tot:tot, perCamp:perCamp, c:_hrCalc(tot)};
+    }
+    /* uma linha de HORA (abre nas campanhas daquela hora) */
+    function _hourRow(hv){
+      var hh=_pad(hv), h2=(hv+1)%24, o=H[hh], c=o.c;
+      var nowTag=(hv===nowH)?' <span style="font-size:9px;color:#005AE3;font-weight:800">AGORA</span>':'';
+      return '<div class="hr-row'+_mood(o.tot)+'">'
         + '<div class="hr-hd" data-htgl="'+hh+'">'
-          + '<div class="hr-h">'+hh+'h&ndash;'+(h2<10?'0':'')+h2+'h'+nowTag+'</div>'
-          + '<div class="hr-head-nums">'
-            + '<div class="hr-hn"><b>'+fmtUSD(c.spend)+'</b><span>Gasto</span></div>'
-            + '<div class="hr-hn"><b>'+_nn(c.sales)+'</b><span>Vendas</span></div>'
-            + '<div class="hr-hn"><b>'+fmtUSD(c.rev)+'</b><span>Fat.</span></div>'
-            + '<div class="hr-hn"><b style="color:'+rc+'">'+(c.roas>0?_xx(c.roas):'—')+'</b><span>ROAS</span></div>'
-          + '</div><div class="hr-chev">▾</div>'
+          + '<div class="hr-h">'+hh+'h&ndash;'+_pad(h2)+'h'+nowTag+'</div>'
+          + _headNums(c) + '<div class="hr-chev">▾</div>'
         + '</div>'
         + '<div class="hr-grid">'+_hrTiles(c)+'</div>'
         + '<div class="hr-camps" style="display:none" data-hcamps="'+hh+'">'
-          + (perCamp.length ? perCamp.map(function(pc){ var nm=String(campName[pc.cid]||pc.cid); return '<div class="hr-camp"><div class="hr-camp-nm" title="'+nm.replace(/"/g,'&quot;')+'">'+nm.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div><div class="hr-grid" style="padding:0">'+_hrTiles(_hrCalc(pc.b))+'</div></div>'; }).join('') : '<div class="hr-empty">Sem campanha nesta hora.</div>')
+          + (o.perCamp.length ? o.perCamp.map(function(pc){ var nm=String(campName[pc.cid]||pc.cid); return '<div class="hr-camp"><div class="hr-camp-nm" title="'+nm.replace(/"/g,'&quot;')+'">'+nm.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div><div class="hr-grid" style="padding:0">'+_hrTiles(_hrCalc(pc.b))+'</div></div>'; }).join('') : '<div class="hr-empty">Sem campanha nesta hora.</div>')
         + '</div>'
       + '</div>';
     }
+    /* ---- 4 FASES do dia (mais recente no topo); cada fase abre nas suas horas ---- */
+    var PHASES=[
+      { key:'noite', nm:'Noite', emoji:'🌙', from:18, to:24 },
+      { key:'tarde', nm:'Tarde', emoji:'🌇', from:12, to:18 },
+      { key:'manha', nm:'Manhã', emoji:'🌅', from:6,  to:12 },
+      { key:'madrugada', nm:'Madrugada', emoji:'🌑', from:0, to:6 }
+    ];
+    var html='';
+    PHASES.forEach(function(ph){
+      var ptot={spend:0,impr:0,clicks:0,ic:0,icq:0,sales:0,rev:0}, hoursHtml='';
+      for(var hv=ph.to-1; hv>=ph.from; hv--){
+        var o=H[_pad(hv)].tot;
+        ptot.spend+=o.spend;ptot.impr+=o.impr;ptot.clicks+=o.clicks;ptot.ic+=o.ic;ptot.icq+=o.icq;ptot.sales+=o.sales;ptot.rev+=o.rev;
+        hoursHtml+=_hourRow(hv);
+      }
+      var pc=_hrCalc(ptot);
+      var nowTag=(nowH>=ph.from && nowH<ph.to)?' <span style="font-size:9px;color:#005AE3;font-weight:800">AGORA</span>':'';
+      html+='<div class="hr-phase'+_mood(ptot)+'">'
+        + '<div class="hp-hd" data-ptgl="'+ph.key+'">'
+          + '<div class="hp-nm">'+ph.emoji+' '+ph.nm+'<small>'+_pad(ph.from)+'h&ndash;'+_pad(ph.to)+'h'+nowTag+'</small></div>'
+          + _headNums(pc) + '<div class="hr-chev">▾</div>'
+        + '</div>'
+        + '<div class="hr-grid">'+_hrTiles(pc)+'</div>'
+        + '<div class="hp-hours" style="display:none" data-phours="'+ph.key+'">'+hoursHtml+'</div>'
+      + '</div>';
+    });
     box.innerHTML=html;
-    box.querySelectorAll('.hr-hd').forEach(function(hd){
+    /* abre/fecha a FASE -> mostra as horas */
+    box.querySelectorAll('.hp-hd').forEach(function(hd){
       hd.addEventListener('click', function(){
+        var k=hd.getAttribute('data-ptgl'), hrs=box.querySelector('[data-phours="'+k+'"]'), chev=hd.querySelector('.hr-chev');
+        if(hrs){ var open=hrs.style.display!=='none'; hrs.style.display=open?'none':'block'; if(chev) chev.textContent=open?'▾':'▴'; }
+      });
+    });
+    /* abre/fecha a HORA -> mostra as campanhas */
+    box.querySelectorAll('.hr-hd').forEach(function(hd){
+      hd.addEventListener('click', function(e){
+        e.stopPropagation();
         var hh=hd.getAttribute('data-htgl'), camps=box.querySelector('[data-hcamps="'+hh+'"]'), chev=hd.querySelector('.hr-chev');
         if(camps){ var open=camps.style.display!=='none'; camps.style.display=open?'none':'block'; if(chev) chev.textContent=open?'▾':'▴'; }
       });
