@@ -4194,7 +4194,7 @@ html,body{background:var(--ub-bg)!important}
       + sec('Orçamento')
       + (camp.lifetime_budget
           ? row('Orç. vitalício', fmtUSD(lb)) + row('Gasto total', fmtUSD(spent)) + row('Saldo', '<span style="color:#0969da;font-weight:600">'+fmtUSD(lb - spent)+'</span>')
-          : row('Orç. diário', camp.daily_budget?fmtUSD(parseFloat(camp.daily_budget)/100):'---') + row('Gasto total', fmtUSD(spent)))
+          : row('Orç. diário', '<span id="detDailyVal">'+(camp.daily_budget?fmtUSD(parseFloat(camp.daily_budget)/100):'<span style="color:#9a6700">⏳ somando conjuntos…</span>')+'</span>') + row('Gasto total', fmtUSD(spent)))
       + row('Anúncios', adsTxt)
       + sec('Gerenciar')
       + '<div class="det-row" style="align-items:center"><span class="det-k">Nome da campanha</span>'
@@ -4301,6 +4301,26 @@ html,body{background:var(--ub-bg)!important}
     }
 
     document.getElementById('cboDetBody').innerHTML = body;
+
+    /* ABO (orçamento no CONJUNTO): a campanha não tem daily_budget/lifetime_budget próprio -> soma o diário
+       dos conjuntos ATIVOS e mostra no "Orç. diário" (antes ficava "---" = parecia que não marcava o orçamento). */
+    if (!camp.lifetime_budget && !camp.daily_budget) {
+      fjRetry(API + '/' + camp.id + '/adsets?fields=effective_status,daily_budget,lifetime_budget&limit=200&access_token=' + camp._tk)
+        .then(function(res){
+          var sets = (res && res.data) || [], sum = 0, hasLife = false, nAct = 0;
+          sets.forEach(function(s){
+            if ((s.effective_status || '').toUpperCase() !== 'ACTIVE') return;
+            nAct++;
+            if (s.daily_budget && parseFloat(s.daily_budget) > 0) sum += parseFloat(s.daily_budget) / 100;
+            else if (s.lifetime_budget && parseFloat(s.lifetime_budget) > 0) hasLife = true;
+          });
+          var el = document.getElementById('detDailyVal'); if (!el) return;
+          if (sum > 0) el.innerHTML = fmtUSD(sum) + ' <span style="font-size:10px;color:#656d76">(' + nAct + ' conj.' + (hasLife ? ' +vitalício' : '') + ')</span>';
+          else if (hasLife) el.textContent = 'conjuntos com orç. vitalício';
+          else el.textContent = '---';
+        })
+        .catch(function(){ var el = document.getElementById('detDailyVal'); if (el) el.textContent = '---'; });
+    }
 
     var bRename = document.getElementById('detRename');
     if (bRename) bRename.addEventListener('click', function(){ closeCboDetail(); renameCampaign(i); });
@@ -5563,6 +5583,40 @@ html,body{background:var(--ub-bg)!important}
     }
     function markRead(){ setUnread(0); }
     function addNotif(n){ var l=getList(); l.unshift(n); setList(l); setUnread(getUnread()+1); if (curTab==='notif'){ renderList(); markRead(); } }
+    /* Puxa p/ a LISTA as vendas que chegaram por PUSH com o app FECHADO (o SW guardou no IndexedDB 'scalefy'/'pending').
+       Dedupa por sid (= tag da venda). Vendas com app ABERTO continuam vindo pelo poll(). */
+    function drainPendingSales(){
+      try{
+        var r = indexedDB.open('scalefy', 1);
+        r.onupgradeneeded = function(){ var db=r.result; if(!db.objectStoreNames.contains('pending')) db.createObjectStore('pending',{keyPath:'id'}); };
+        r.onsuccess = function(){
+          try{
+            var db=r.result;
+            if(!db.objectStoreNames.contains('pending')) return;
+            var tx=db.transaction('pending','readwrite'), st=tx.objectStore('pending'), all=st.getAll();
+            all.onsuccess = function(){
+              var items=all.result||[]; if(!items.length) return;
+              var list=getList(), have={}; list.forEach(function(x){ if(x && x.sid) have[x.sid]=1; });
+              items.sort(function(a,b){ return (a.t||0)-(b.t||0); });
+              var added=0, addedToday=0, _tday=todayBR();
+              items.forEach(function(it){
+                if(it.id && have[it.id]) return;
+                list.unshift({ t: it.t||Date.now(), sid: it.id, title: it.title||'💰 Nova venda!', body: it.body||'' });
+                added++;
+                try{ if(new Date((it.t||Date.now())-3*3600000).toISOString().slice(0,10)===_tday) addedToday++; }catch(e){}
+              });
+              if(added){
+                setList(list); setUnread(getUnread()+added); if(curTab==='notif'){ renderList(); markRead(); }
+                /* evita o poll re-notificar as vendas de HOJE já puxadas: sobe a marca d'água pelo nº puxado
+                   (só quando LS_SEEN já existe = mesmo dia; em dia novo o poll re-semeia e não duplica). */
+                if(addedToday){ try{ var _sv=JSON.parse(localStorage.getItem(LS_SEEN)||'null'); if(_sv){ var _b=(_sv.max!=null?_sv.max:(_sv.sales||0)); _sv.max=_b+addedToday; localStorage.setItem(LS_SEEN, JSON.stringify(_sv)); } }catch(e){} }
+              }
+              try{ st.clear(); }catch(e){}
+            };
+          }catch(e){}
+        };
+      }catch(e){}
+    }
     function onNewSales(delta, revDelta){
       playCash();
       var title='💰 '+(delta===1?'Nova venda!':delta+' novas vendas!');
@@ -5779,6 +5833,9 @@ html,body{background:var(--ub-bg)!important}
     wire();
     poll(); setInterval(poll, 60000);
     setTimeout(pollAcct, 15000); setInterval(pollAcct, 300000); /* status da conta: 15s após abrir, depois a cada 5 min */
+    /* vendas que chegaram por push com o app FECHADO: puxa p/ a lista ao abrir e ao voltar o foco. */
+    drainPendingSales();
+    try{ document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') drainPendingSales(); }); }catch(e){}
   })();
   /* Controles do painel de Historico */
   var histSrchEl = document.getElementById('histSrch');
