@@ -1069,7 +1069,7 @@ html,body{background:var(--ub-bg)!important}
         var needSets = cs.filter(function(c){ return !(c._adsets && c._adsets.length); });
         return Promise.all([
           metaBatchGet(tk, cs.map(function(c){ return c.id + '/ads?fields=effective_status&limit=300'; })),
-          needSets.length ? metaBatchGet(tk, needSets.map(function(c){ return c.id + '/adsets?fields=id,name,effective_status,bid_amount,lifetime_spend_cap&limit=50'; })) : Promise.resolve([])
+          needSets.length ? metaBatchGet(tk, needSets.map(function(c){ return c.id + '/adsets?fields=id,name,effective_status,bid_amount,lifetime_spend_cap,daily_budget&limit=50'; })) : Promise.resolve([])
         ]).then(function(rr){
           var adsRes = rr[0], setsRes = rr[1];
           needSets.forEach(function(c, ix){ var s = setsRes[ix]; if (s && s.ok && s.data && s.data.length) { c._adsets = s.data; recomputeLifeCap(c); } });
@@ -1100,7 +1100,7 @@ html,body{background:var(--ub-bg)!important}
     Object.keys(byTk).forEach(function(tk){
       var cs = byTk[tk];
       seq = seq.then(function(){
-        return metaBatchGet(tk, cs.map(function(c){ return c.id + '/adsets?fields=id,name,effective_status,bid_amount,lifetime_spend_cap&limit=50'; }))
+        return metaBatchGet(tk, cs.map(function(c){ return c.id + '/adsets?fields=id,name,effective_status,bid_amount,lifetime_spend_cap,daily_budget&limit=50'; }))
           .then(function(res){ res.forEach(function(r, ix){ if (r && r.ok && r.data && r.data.length) { cs[ix]._adsets = r.data; recomputeLifeCap(cs[ix]); } }); })
           .catch(function(){});
       });
@@ -3273,8 +3273,11 @@ html,body{background:var(--ub-bg)!important}
           '<div style="margin-top:5px"><span class="chist" data-hist="'+i+'" title="Ver histórico de alterações desta campanha">&#128220; Hist&oacute;rico</span></div>'+
           /* Editar DIÁRIO DESEJADO grudado no nome (reachável no mobile sem rolar a tabela). Vitalícia: ajusta o término; diária: muda o daily_budget. */
           (isDaily
-            ? '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#9a6700;font-weight:700;margin-bottom:3px">&#128181; Di&aacute;rio desejado</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="ddn_'+i+'" type="number" min="1" step="any" placeholder="'+Math.round(parseFloat(camp.daily_budget)/100)+'" style="width:60px;padding:5px 6px" title="Novo orçamento diário (US$)"><button class="save-btn" id="ddnApply_'+i+'" style="padding:4px 9px;font-size:11px" title="Aplicar novo orçamento diário">Aplicar</button></div></div>'
-            : '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#9a6700;font-weight:700;margin-bottom:3px">&#128181; Di&aacute;rio desejado</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="ddn_'+i+'" type="number" min="1" step="any" placeholder="ex: 100" style="width:60px;padding:5px 6px" title="Diário desejado (US$) — ajusta a data de término"><button class="save-btn" id="ddnApply_'+i+'" style="padding:4px 9px;font-size:11px" title="Ajusta o término p/ bater esse diário">Aplicar</button></div><div id="ddnEnd_'+i+'" style="font-size:10px;color:#656d76;margin-top:3px"></div></div>'
+            ? '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#9a6700;font-weight:700;margin-bottom:3px">&#128181; Or&ccedil;amento di&aacute;rio <span style="color:#1f2328">atual $'+Math.round(parseFloat(camp.daily_budget)/100)+'</span></div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="ddn_'+i+'" type="number" min="1" step="any" placeholder="'+Math.round(parseFloat(camp.daily_budget)/100)+'" style="width:60px;padding:5px 6px" title="Novo orçamento diário (US$)"><button class="save-btn" id="ddnApply_'+i+'" style="padding:4px 9px;font-size:11px" title="Aplicar novo orçamento diário">Aplicar</button></div></div>'
+            : (!camp.lifetime_budget
+              ? '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#9a6700;font-weight:700;margin-bottom:3px">&#128181; Or&ccedil;amento di&aacute;rio '+((camp._adsetDaily||0)>0?'<span style="color:#1f2328">atual $'+Math.round(camp._adsetDaily)+'</span>':'<span style="color:#656d76">(conjuntos)</span>')+'</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="ddn_'+i+'" type="number" min="1" step="any" placeholder="'+((camp._adsetDaily||0)>0?Math.round(camp._adsetDaily):'ex: 100')+'" style="width:60px;padding:5px 6px" title="Novo orçamento diário (US$) — distribui entre os conjuntos ativos"><button class="save-btn" id="ddnApply_'+i+'" style="padding:4px 9px;font-size:11px" title="Aplicar novo orçamento diário (ABO)">Aplicar</button></div><div style="font-size:9px;color:#8c959f;margin-top:2px">distribui entre '+((camp._adsetActiveN)||0)+' conj. ativo(s)</div></div>'
+              : '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#9a6700;font-weight:700;margin-bottom:3px">&#128181; Di&aacute;rio desejado</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="ddn_'+i+'" type="number" min="1" step="any" placeholder="ex: 100" style="width:60px;padding:5px 6px" title="Diário desejado (US$) — ajusta a data de término"><button class="save-btn" id="ddnApply_'+i+'" style="padding:4px 9px;font-size:11px" title="Ajusta o término p/ bater esse diário">Aplicar</button></div><div id="ddnEnd_'+i+'" style="font-size:10px;color:#656d76;margin-top:3px"></div></div>'
+            )
           )+
         '</div></div></td>' +
         /* 3 Conta */
@@ -4247,6 +4250,16 @@ html,body{background:var(--ub-bg)!important}
             + '<button class="save-btn" id="detDailySave" style="padding:5px 10px">Aplicar</button>'
             + '</span></div>'
             + '<div style="font-size:10px;color:#656d76;text-align:right;margin-top:-3px">muda o orçamento diário da campanha direto na Meta</div>';
+    } else if (!camp.lifetime_budget) {
+      /* ABO (orçamento no CONJUNTO): editor do diário distribuído nos conjuntos ativos (faltava -> ABO não dava p/ alterar). */
+      body += '<div class="det-row" style="align-items:center"><span class="det-k">Orçamento diário</span>'
+            + '<span class="det-v" style="display:flex;align-items:center;gap:6px;justify-content:flex-end">'
+            + '<span style="font-size:11px;color:#656d76" id="detAboCur" title="soma do diário dos conjuntos ativos">' + ((camp._adsetDaily || 0) > 0 ? ('atual $' + Math.round(camp._adsetDaily)) : 'conjuntos') + '</span>'
+            + '<span style="font-size:11px;color:#656d76">$</span>'
+            + '<input class="cbo-inp" id="detAboDaily" type="number" min="1" step="any" placeholder="' + ((camp._adsetDaily || 0) > 0 ? Math.round(camp._adsetDaily) : 'ex: 100') + '" style="width:74px" title="Novo orçamento diário (US$) — distribui entre os conjuntos ativos.">'
+            + '<button class="save-btn" id="detAboSave" style="padding:5px 10px">Aplicar</button>'
+            + '</span></div>'
+            + '<div style="font-size:10px;color:#656d76;text-align:right;margin-top:-3px">distribui o diário entre os conjuntos ativos (orçamento no conjunto / ABO)</div>';
     }
     body += '<div class="det-row" style="align-items:center"><span class="det-k">Rodar hoje ($)</span>'
           + '<span class="det-v" style="display:flex;align-items:center;gap:6px;justify-content:flex-end">'
@@ -4314,6 +4327,10 @@ html,body{background:var(--ub-bg)!important}
             if (s.daily_budget && parseFloat(s.daily_budget) > 0) sum += parseFloat(s.daily_budget) / 100;
             else if (s.lifetime_budget && parseFloat(s.lifetime_budget) > 0) hasLife = true;
           });
+          /* guarda p/ a linha/editor e atualiza o editor ABO do modal */
+          camp._adsetDaily = sum; camp._adsetDailyN = nAct; camp._adsetActiveN = nAct;
+          var cur = document.getElementById('detAboCur'); if (cur) cur.textContent = sum > 0 ? ('atual $' + Math.round(sum)) : 'conjuntos';
+          var inp = document.getElementById('detAboDaily'); if (inp && sum > 0 && !inp.placeholder) inp.placeholder = Math.round(sum);
           var el = document.getElementById('detDailyVal'); if (!el) return;
           if (sum > 0) el.innerHTML = fmtUSD(sum) + ' <span style="font-size:10px;color:#656d76">(' + nAct + ' conj.' + (hasLife ? ' +vitalício' : '') + ')</span>';
           else if (hasLife) el.textContent = 'conjuntos com orç. vitalício';
@@ -4345,6 +4362,13 @@ html,body{background:var(--ub-bg)!important}
         if (inp) { inp.value = v; if (typeof calcCBORow === 'function') calcCBORow(i, 'daily'); }
         saveCBODate(i);
       }
+    });
+    var bAbo = document.getElementById('detAboSave');
+    if (bAbo) bAbo.addEventListener('click', function(){
+      var v = parseFloat((document.getElementById('detAboDaily')||{}).value) || 0;
+      if (!(v > 0)) { notifyErr('Diário inválido', 'Digite o orçamento diário (US$). Ex: 100'); return; }
+      closeCboDetail();
+      applyAboDaily(i, v, null); /* distribui nos conjuntos ativos */
     });
     var bSug = document.getElementById('detSug');
     if (bSug) bSug.addEventListener('click', function(){ closeCboDetail(); applyRuleSuggestion(i); });
@@ -4757,11 +4781,38 @@ html,body{background:var(--ub-bg)!important}
     var isDaily = !camp.lifetime_budget && !!camp.daily_budget;
     if (isDaily) {
       applyDailyBudget(i, val, document.getElementById('ddnApply_'+i));
+    } else if (!camp.lifetime_budget) {
+      /* ABO (orçamento no conjunto): distribui o diário entre os conjuntos ativos */
+      applyAboDaily(i, val, document.getElementById('ddnApply_'+i));
     } else {
       /* vitalícia: espelha no cdaily, recalcula o término e aplica a data (stop_time) */
       var f = document.getElementById('cdaily_'+i); if (f) { f.value = inp.value; calcCBORow(i, 'daily'); }
       saveCBODate(i);
     }
+  }
+  /* ABO: muda o orçamento DIÁRIO distribuindo o total pedido igualmente entre os conjuntos ATIVOS (POST daily_budget
+     em cada conjunto; 1 conjunto = valor direto). Verifica, avisa (notifyOk/notifyErr) e re-renderiza. */
+  function applyAboDaily(i, totalUSD, btn) {
+    var camp = cboData[i]; if (!camp) return;
+    if (!(totalUSD > 0)) { notifyErr('Diário inválido', 'Digite o orçamento diário em US$ (ex: 100).'); return; }
+    var _old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+    withTokenFallback(camp._tk, function(tk){
+      return fjThrow(API + '/' + camp.id + '/adsets?fields=id,effective_status&limit=200&access_token=' + tk).then(function(res){
+        var act = ((res && res.data) || []).filter(function(s){ return (s.effective_status || '').toUpperCase() === 'ACTIVE'; });
+        if (!act.length) throw new Error('nenhum conjunto ativo p/ ajustar');
+        var per = Math.max(100, Math.round(totalUSD * 100 / act.length)); /* centavos, mín $1/conjunto */
+        return Promise.all(act.map(function(s){ return postForm(s.id, tk, { daily_budget: per }); }))
+          .then(function(){ return { n: act.length, total: per * act.length }; });
+      });
+    })
+    .then(function(r){ camp._tk = r.tk; var res = r.result;
+      notifyOk('Diário alterado em "' + camp.name + '"', 'Agora $' + Math.round(res.total / 100) + ' (em ' + res.n + ' conjunto' + (res.n > 1 ? 's' : '') + ')');
+      logRuleHist(camp, 'ORCAMENTO', 'Orçamento diário (ABO) -> $' + Math.round(res.total / 100) + ' (manual, ' + res.n + ' conj.)', { dailyOld: null, dailyNew: null, endOld: null, endNew: null });
+      camp._adsetDaily = res.total / 100; camp._adsetDailyN = res.n; camp._adsetActiveN = res.n;
+      renderCBO();
+    })
+    .catch(function(e){ notifyErr('Erro ao mudar diário de "' + camp.name + '"', e && e.message ? e.message : ''); if (btn) { btn.disabled = false; btn.textContent = _old || 'Aplicar'; } });
   }
 
   function postForm(id, tk, params, _try) {
@@ -4831,6 +4882,12 @@ html,body{background:var(--ub-bg)!important}
      de 98% do orçamento total — teto = orçamento inteiro é o "remover" = sem limite na prática). Guarda tbm o
      TOTAL efetivo dos tetos ativos (camp._capTotalCents) p/ mostrar no selo. Diário NÃO usa isto (usa spend_cap). */
   function recomputeLifeCap(camp) {
+    /* ABO (orçamento no CONJUNTO): soma o daily_budget dos conjuntos ATIVOS p/ a campanha (que não tem orçamento
+       próprio) mostrar/editar o diário na linha e no modal. _adsetDailyN = nº de conjuntos ativos com diário. */
+    var _adAct = (camp._adsets || []).filter(function(s){ return (s.effective_status || '').toUpperCase() === 'ACTIVE'; });
+    var _adSum = 0, _adN = 0;
+    _adAct.forEach(function(s){ if (s.daily_budget && parseFloat(s.daily_budget) > 0) { _adSum += parseFloat(s.daily_budget) / 100; _adN++; } });
+    camp._adsetDaily = _adSum; camp._adsetDailyN = _adN; camp._adsetActiveN = _adAct.length;
     var lbCents = parseInt(camp.lifetime_budget) || 0;
     if (lbCents <= 0) { camp._hasCap = false; camp._capTotalCents = 0; camp._capUnknown = false; return; }
     /* Detecta o teto em QUALQUER conjunto NÃO-arquivado (não só ATIVO): campanha limitada cujo conjunto
@@ -5192,12 +5249,16 @@ html,body{background:var(--ub-bg)!important}
   /* ===== EDITAR ORCAMENTO da campanha (diario OU total) direto no Meta ===== */
   /* Celula da coluna Orcamento: valor + lapis de editar (limpo). Clicar no lapis -> modo edicao (editBudget). */
   function budgetCellHtml(camp, i, isDaily, lb) {
-    var cur = isDaily ? (parseFloat(camp.daily_budget) / 100) : lb;
-    var lbl = isDaily ? 'Diário' : 'Total';
+    /* ABO (orçamento no CONJUNTO): a campanha não tem orçamento próprio -> mostra a SOMA do diário dos conjuntos
+       ativos (_adsetDaily) e SEM o lápis (editar ABO distribui nos conjuntos -> via editor embaixo do nome/modal). */
+    var isABO = !isDaily && !camp.lifetime_budget;
+    var cur = isDaily ? (parseFloat(camp.daily_budget) / 100) : (isABO ? (camp._adsetDaily || 0) : lb);
+    var lbl = isDaily ? 'Diário' : (isABO ? 'Diário (conj.)' : 'Total');
+    var curTxt = isABO ? ((camp._adsetDaily > 0) ? fmtUSD(cur) : ((camp._adsetActiveN > 0) ? '&mdash;' : '⏳')) : fmtUSD(cur);
     return '<div id="bcell_' + i + '" style="line-height:1.35">'
-      + '<span id="bedit_' + i + '" title="Editar orçamento ' + lbl.toLowerCase() + '" style="cursor:pointer;color:#656d76;margin-right:6px;font-size:13px;user-select:none">&#9998;</span>'
-      + '<span style="font-size:12px;color:#0d1117">' + fmtUSD(cur) + '</span>'
-      + '<div style="font-size:10px;color:' + (isDaily ? '#9a6700' : '#656d76') + '">' + lbl + '</div></div>';
+      + (isABO ? '' : '<span id="bedit_' + i + '" title="Editar orçamento ' + lbl.toLowerCase() + '" style="cursor:pointer;color:#656d76;margin-right:6px;font-size:13px;user-select:none">&#9998;</span>')
+      + '<span style="font-size:12px;color:#0d1117">' + curTxt + '</span>'
+      + '<div style="font-size:10px;color:' + (isDaily || isABO ? '#9a6700' : '#656d76') + '">' + lbl + '</div></div>';
   }
   /* Modo edicao inline: troca a celula por input + salvar (✓) + cancelar (✕). */
   function editBudget(i) {
