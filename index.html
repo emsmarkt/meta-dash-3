@@ -353,6 +353,8 @@ html,body{background:var(--ub-bg)!important}
 #mdb .cbo-card .cc-ed-cur{font-weight:800;color:var(--ub-mut);font-size:15px}
 #mdb .cbo-card .cc-ed-inp{height:42px;font-size:16px;border:1.5px solid var(--ub-line);border-radius:9px;padding:0 12px;min-width:0}
 #mdb .cbo-card .cc-ed-go{height:42px;padding:0 16px;font-size:14px;font-weight:800;flex:0 0 auto}
+#mdb .cbo-card .cc-ed-prev{margin-top:8px;font-size:13px;font-weight:700;color:var(--ub-ink2);min-height:1px}
+#mdb .cbo-card .cc-ed-prev b{color:var(--ub-blue)}
 #mdb .cbo-card .cc-menu{display:flex;flex-direction:column;gap:6px}
 #mdb .cbo-card .cc-mi{text-align:left;font-size:14px;font-weight:700;color:var(--ub-ink);background:#fff;border:1px solid var(--ub-line);border-radius:9px;padding:12px 13px;cursor:pointer}
 #mdb .cbo-card .cc-mi:active{background:#f0eefb}
@@ -3846,11 +3848,20 @@ html,body{overscroll-behavior-y:none}
     p.removeAttribute('data-mode');
     var isLife = !!c.lifetime_budget, isDaily = !c.lifetime_budget && !!c.daily_budget;
     if (isLife) {
-      var cur = c.stop_time ? (new Date(typeof c.stop_time==='number'?c.stop_time*1000:c.stop_time)).toISOString().slice(0,10) : '';
-      p.innerHTML = '<div class="cc-ed-t">Orçamento <b>vitalício</b>: alterar = mudar a <b>data de término</b>.</div>'
-        + '<div class="cc-ed-row"><input class="cbo-date cc-ed-inp" type="date" id="cnewdate_'+i+'" value="'+cur+'" style="flex:1"><button class="save-btn cc-ed-go" id="csavebtn_'+i+'">Aplicar</button></div>';
+      /* VITALÍCIA: NÃO pede data — pede o DIÁRIO DESEJADO (US$). O código calcula a data de término:
+         dias = restante_do_orçamento ÷ diário, término = hoje + dias. Mesma conta do calcCBORow. */
+      var lb = parseFloat(c.lifetime_budget)/100;
+      var remaining = Math.max(0, lb - (c._spend||0));
+      var pace = currentDailyOf(c);
+      p.innerHTML = '<div class="cc-ed-t">Orçamento <b>vitalício</b>: digite o <b>diário desejado</b> — eu calculo a <b>data de término</b>.<br><span style="color:var(--ub-mut)">Restante do orçamento: <b>$'+Math.round(remaining)+'</b></span></div>'
+        + '<div class="cc-ed-row"><span class="cc-ed-cur">$</span><input class="cbo-inp cc-ed-inp" type="number" min="1" step="any" inputmode="decimal" id="ccdes_'+i+'" placeholder="ex: '+(pace>0?Math.round(pace):50)+'" style="flex:1"><button class="save-btn cc-ed-go" id="csavebtn_'+i+'">Aplicar</button></div>'
+        + '<div class="cc-ed-prev" id="ccdesprev_'+i+'"></div>'
+        + '<input type="hidden" id="cnewdate_'+i+'">';
       p.style.display='block';
-      var sb=document.getElementById('csavebtn_'+i); if(sb) sb.addEventListener('click', function(){ saveCBODate(i); });
+      var di=document.getElementById('ccdes_'+i), hd=document.getElementById('cnewdate_'+i), pv=document.getElementById('ccdesprev_'+i), sb=document.getElementById('csavebtn_'+i);
+      var calc=function(){ var d=parseFloat(di.value); if(!(d>0)){ if(pv)pv.textContent=''; if(hd)hd.value=''; return 0; } var days=Math.floor(remaining/d); if(days<0)days=0; var end=new Date(); end.setDate(end.getDate()+days); if(hd)hd.value=end.toISOString().slice(0,10); if(pv)pv.innerHTML='&rarr; termina <b>'+end.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+'</b> ('+days+' dia'+(days===1?'':'s')+')'; return days; };
+      if(di){ di.addEventListener('input', calc); di.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); calc(); if(hd&&hd.value) saveCBODate(i); } }); setTimeout(function(){ try{ di.focus(); }catch(e){} }, 30); }
+      if(sb) sb.addEventListener('click', function(){ calc(); if(!hd||!hd.value){ notifyErr('Diário inválido','Digite o orçamento diário desejado em US$ (ex: 50).'); return; } saveCBODate(i); });
     } else {
       var curV = isDaily ? Math.round(parseFloat(c.daily_budget)/100) : Math.round(c._adsetDaily||0);
       p.innerHTML = '<div class="cc-ed-t">' + (isDaily?'Orçamento diário':'Orçamento diário (distribui nos conjuntos ativos)') + ' &middot; atual <b>$'+curV+'</b></div>'

@@ -1,5 +1,5 @@
 /* Scalefy — Service Worker (PWA + Web Push) */
-var SW_VERSION = 'scalefy-sw-6';
+var SW_VERSION = 'scalefy-sw-7';
 
 /* Guarda a venda (push) p/ o app mostrar na LISTA quando abrir — o SW não acessa o localStorage da página.
    Store IndexedDB 'pending' (keyPath id = tag da venda, dedupa re-push). */
