@@ -336,6 +336,26 @@ html,body{background:var(--ub-bg)!important}
 #mdb .cbo-card .cc-foot{display:flex;align-items:center;gap:8px;margin-top:11px}
 #mdb .cbo-card .cc-foot .cc-edit{flex:1;text-align:center;font-size:12.5px;font-weight:700;color:var(--ub-blue);background:#eef3ff;border:1px solid #d4e2ff;border-radius:9px;padding:9px;cursor:pointer}
 #mdb .cbo-card .cc-foot .cc-sets{flex:1;text-align:center;font-size:12.5px;font-weight:700;color:var(--ub-ink2);background:#f3f2f7;border:1px solid var(--ub-line);border-radius:9px;padding:9px;cursor:pointer}
+/* lápis do topo (menu) estilo ROAS2 */
+#mdb .cbo-card .cc-menupen{flex:0 0 auto;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ub-line);background:#fff;border-radius:9px;color:var(--ub-ink2);cursor:pointer;margin-top:-2px}
+#mdb .cbo-card .cc-menupen:active{background:#f0eefb}
+/* linha de ORÇAMENTO bem visível + lápis p/ alterar */
+#mdb .cbo-card .cc-budget{display:flex;align-items:center;gap:10px;margin-top:11px;padding:10px 12px;background:#f0f6ff;border:1px solid #d4e2ff;border-radius:10px}
+#mdb .cbo-card .cc-bud-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+#mdb .cbo-card .cc-bud-l{font-size:10px;color:var(--ub-mut);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+#mdb .cbo-card .cc-bud-v{font-size:17px;font-weight:800;color:var(--ub-ink);margin-top:2px}
+#mdb .cbo-card .cc-pen{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:800;color:#fff;background:var(--ub-blue);border:none;border-radius:9px;padding:9px 12px;cursor:pointer}
+#mdb .cbo-card .cc-pen:active{filter:brightness(.94)}
+/* painel de edição inline (orçamento/bid/nome/menu) */
+#mdb .cbo-card .cc-panel{margin-top:10px;padding:11px 12px;background:#fafafb;border:1px solid var(--ub-line);border-radius:10px}
+#mdb .cbo-card .cc-ed-t{font-size:12px;color:var(--ub-ink2);font-weight:600;margin-bottom:8px;line-height:1.35}
+#mdb .cbo-card .cc-ed-row{display:flex;align-items:center;gap:8px}
+#mdb .cbo-card .cc-ed-cur{font-weight:800;color:var(--ub-mut);font-size:15px}
+#mdb .cbo-card .cc-ed-inp{height:42px;font-size:16px;border:1.5px solid var(--ub-line);border-radius:9px;padding:0 12px;min-width:0}
+#mdb .cbo-card .cc-ed-go{height:42px;padding:0 16px;font-size:14px;font-weight:800;flex:0 0 auto}
+#mdb .cbo-card .cc-menu{display:flex;flex-direction:column;gap:6px}
+#mdb .cbo-card .cc-mi{text-align:left;font-size:14px;font-weight:700;color:var(--ub-ink);background:#fff;border:1px solid var(--ub-line);border-radius:9px;padding:12px 13px;cursor:pointer}
+#mdb .cbo-card .cc-mi:active{background:#f0eefb}
 /* ===== Drill por SUBABAS: Campanhas / Conjuntos / Anúncios (estilo UTMify) ===== */
 #mdb .cbo-sub{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--ub-line);margin-bottom:16px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 #mdb .cbo-sub .st{display:inline-flex;align-items:center;gap:8px;background:none;border:none;border-bottom:2px solid transparent;padding:12px 14px;font-size:14px;font-weight:600;color:var(--ub-ink2);cursor:pointer;white-space:nowrap}
@@ -3741,7 +3761,8 @@ html,body{overscroll-behavior-y:none}
     var tot = document.getElementById('cboTotals');
     if (tot) tot.outerHTML = cboTotalsHtml(vis);
     renderCboMetrics(vis);
-    renderCboCards(visIdx); /* lista em cards no mobile — respeita o mesmo filtro */
+    /* cards SÓ no mobile (≤860px) — no desktop a tabela é a view; evita montar 2x e conflito de IDs dos editores. */
+    if (cboMobile()) renderCboCards(visIdx); else { var _cc = document.getElementById('cboCards'); if (_cc) _cc.innerHTML = ''; }
   }
 
   /* ===== LISTA EM CARDS (mobile, estilo UTMify) — mesmos dados/handlers da tabela ===== */
@@ -3765,12 +3786,20 @@ html,body{overscroll-behavior-y:none}
       var bids = actSets.map(function(s){ return (s.bid_amount!=null && +s.bid_amount>0) ? +s.bid_amount : null; }).filter(function(v){ return v!=null; });
       var bidTxt = bids.length ? ('Bid '+fmtUSD(Math.max.apply(null,bids)/100)) : 'Sem Bid Cap';
       var swBg = active ? 'var(--ub-blue)' : '#cfd3dc', knob = active ? '21px' : '3px';
+      /* Linha de ORÇAMENTO bem visível (estilo ROAS2): diário atual (ou término, se vitalícia) + lápis p/ alterar. */
+      var isLifeC = !!c.lifetime_budget, isDailyC = !c.lifetime_budget && !!c.daily_budget;
+      var budLabel, budVal;
+      if (isLifeC) { budLabel = 'Vitalícia &middot; término'; budVal = c.stop_time ? (new Date(typeof c.stop_time==='number'?c.stop_time*1000:c.stop_time)).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'}) : 'sem data'; }
+      else if (isDailyC) { budLabel = 'Orçamento diário atual'; budVal = '$' + Math.round(parseFloat(c.daily_budget)/100); }
+      else { budLabel = 'Orçamento diário atual'; budVal = (c._adsetDaily>0) ? ('$'+Math.round(c._adsetDaily)+' (conj.)') : (c._adsetActiveN!=null ? '$0' : '&hellip;'); }
+      var PEN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
       return '<div class="cbo-card">'
         + '<div class="cc-top">'
         +   '<input type="checkbox" class="cbo-sel cc-sel" data-i="'+i+'">'
         +   '<button class="cc-tgl" data-tgl="'+i+'" title="'+(active?'Pausar':'Ativar')+'" style="width:44px;height:26px;border-radius:14px;border:none;cursor:pointer;position:relative;background:'+swBg+'"><span style="position:absolute;top:3px;left:'+knob+';width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s"></span></button>'
         +   '<div class="cc-mid"><div class="cc-name">'+name+'</div><div class="cc-sub">#'+c.id+' &middot; '+bidTxt+'</div></div>'
         +   '<div class="cc-roas"><b class="'+(roasCls||'')+'">'+((hasC&&roas>0)?roas.toFixed(2).replace('.',','):'0.00')+'</b><span>ROAS</span></div>'
+        +   '<button class="cc-menupen" data-menu="'+i+'" title="Editar (nome, lance, orçamento)" aria-label="Editar">'+PEN+'</button>'
         + '</div>'
         + '<div class="cc-grid">'
         +   cell('Gastos', gasto)
@@ -3780,13 +3809,83 @@ html,body{overscroll-behavior-y:none}
         +   cell('CPA', hasC?cpa:'&mdash;')
         +   cell('Margem', (hasC&&fat>0)?Math.round(marg)+'%':'N/A')
         + '</div>'
+        + '<div class="cc-budget" data-bud="'+i+'">'
+        +   '<div class="cc-bud-txt"><span class="cc-bud-l">'+budLabel+'</span><span class="cc-bud-v">'+budVal+'</span></div>'
+        +   '<button class="cc-pen" data-bud="'+i+'" title="Alterar orçamento">'+PEN+' Alterar</button>'
+        + '</div>'
+        + '<div class="cc-panel" id="ccpanel_'+i+'" style="display:none"></div>'
         + '<div class="cc-foot"><div class="cc-sets" data-sets="'+i+'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px;margin-right:5px"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Conjuntos</div><div class="cc-edit" data-edit="'+i+'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px;margin-right:5px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalhes</div></div>'
         + '</div>';
     }).join('');
     box.querySelectorAll('.cc-tgl').forEach(function(b){ b.addEventListener('click', function(){ toggleCampaign(parseInt(this.getAttribute('data-tgl'))); }); });
     box.querySelectorAll('.cc-edit').forEach(function(b){ b.addEventListener('click', function(){ openCboDetail(parseInt(this.getAttribute('data-edit'))); }); });
     box.querySelectorAll('.cc-sets').forEach(function(b){ b.addEventListener('click', function(){ ddOpenCamp(parseInt(this.getAttribute('data-sets'))); }); });
+    box.querySelectorAll('.cc-pen').forEach(function(b){ b.addEventListener('click', function(e){ e.stopPropagation(); ccEditBudget(parseInt(this.getAttribute('data-bud'))); }); });
+    box.querySelectorAll('.cc-menupen').forEach(function(b){ b.addEventListener('click', function(e){ e.stopPropagation(); ccMenu(parseInt(this.getAttribute('data-menu'))); }); });
     box.querySelectorAll('.cbo-sel').forEach(function(ch){ ch.addEventListener('change', function(){ if (window._updateCboSelBar) window._updateCboSelBar(); }); });
+  }
+  /* ===== Editores inline do CARD (mobile) — lápis estilo ROAS2. Reusa as funções da tabela (mesmos IDs; cards
+     só existem no mobile, tabela só no desktop → sem conflito). TUDO notifyOk/notifyErr (nada de alert/confirm no PWA). */
+  function ccPanel(i){ return document.getElementById('ccpanel_'+i); }
+  function ccMenu(i){
+    var c = cboData[i]; if(!c) return; var p = ccPanel(i); if(!p) return;
+    if (p.style.display==='block' && p.getAttribute('data-mode')==='menu') { p.style.display='none'; return; }
+    var isLife = !!c.lifetime_budget;
+    p.setAttribute('data-mode','menu');
+    p.innerHTML = '<div class="cc-menu">'
+      + '<button class="cc-mi" data-act="name">&#9998; Renomear</button>'
+      + '<button class="cc-mi" data-act="bid">&#127919; Alterar lance (BID)</button>'
+      + '<button class="cc-mi" data-act="bud">&#128176; ' + (isLife ? 'Alterar término (vitalícia)' : 'Alterar orçamento diário') + '</button>'
+      + '<button class="cc-mi" data-act="hist">&#128339; Histórico / detalhes</button>'
+      + '</div>';
+    p.style.display='block';
+    p.querySelectorAll('.cc-mi').forEach(function(b){ b.addEventListener('click', function(){ var a=b.getAttribute('data-act'); p.removeAttribute('data-mode'); if(a==='name')ccEditName(i); else if(a==='bid')ccEditBid(i); else if(a==='bud')ccEditBudget(i); else { p.style.display='none'; openCboDetail(i); } }); });
+  }
+  function ccEditBudget(i){
+    var c = cboData[i]; if(!c) return; var p = ccPanel(i); if(!p) return;
+    p.removeAttribute('data-mode');
+    var isLife = !!c.lifetime_budget, isDaily = !c.lifetime_budget && !!c.daily_budget;
+    if (isLife) {
+      var cur = c.stop_time ? (new Date(typeof c.stop_time==='number'?c.stop_time*1000:c.stop_time)).toISOString().slice(0,10) : '';
+      p.innerHTML = '<div class="cc-ed-t">Orçamento <b>vitalício</b>: alterar = mudar a <b>data de término</b>.</div>'
+        + '<div class="cc-ed-row"><input class="cbo-date cc-ed-inp" type="date" id="cnewdate_'+i+'" value="'+cur+'" style="flex:1"><button class="save-btn cc-ed-go" id="csavebtn_'+i+'">Aplicar</button></div>';
+      p.style.display='block';
+      var sb=document.getElementById('csavebtn_'+i); if(sb) sb.addEventListener('click', function(){ saveCBODate(i); });
+    } else {
+      var curV = isDaily ? Math.round(parseFloat(c.daily_budget)/100) : Math.round(c._adsetDaily||0);
+      p.innerHTML = '<div class="cc-ed-t">' + (isDaily?'Orçamento diário':'Orçamento diário (distribui nos conjuntos ativos)') + ' &middot; atual <b>$'+curV+'</b></div>'
+        + '<div class="cc-ed-row"><span class="cc-ed-cur">$</span><input class="cbo-inp cc-ed-inp" type="number" min="1" step="any" inputmode="decimal" id="ccbud_'+i+'" placeholder="ex: 100" style="flex:1"><button class="save-btn cc-ed-go" id="ccbudbtn_'+i+'">Aplicar</button></div>';
+      p.style.display='block';
+      var bi=document.getElementById('ccbud_'+i), bb=document.getElementById('ccbudbtn_'+i);
+      var go=function(){ var v=parseFloat(bi.value); if(!(v>0)){ notifyErr('Valor inválido','Digite o orçamento diário em US$ (ex: 100).'); return; } if(isDaily) applyDailyBudget(i,v,bb); else applyAboDaily(i,v,bb); };
+      if(bb) bb.addEventListener('click', go);
+      if(bi){ bi.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } }); setTimeout(function(){ try{ bi.focus(); }catch(e){} }, 30); }
+    }
+  }
+  function ccEditBid(i){
+    var c = cboData[i]; if(!c) return; var p = ccPanel(i); if(!p) return;
+    p.removeAttribute('data-mode');
+    var actSets = (c._adsets||[]).filter(function(s){ return (s.effective_status||'').toUpperCase()==='ACTIVE'; });
+    var bids = actSets.map(function(s){ return (s.bid_amount!=null && +s.bid_amount>0) ? +s.bid_amount : null; }).filter(function(v){ return v!=null; });
+    var cur = bids.length ? ('$'+Math.round(Math.max.apply(null,bids)/100)) : 'sem bid cap';
+    p.innerHTML = '<div class="cc-ed-t">Limite de lance (BID) &middot; atual <b>'+cur+'</b> &middot; aplica em <b>todos os conjuntos ativos</b></div>'
+      + '<div class="cc-ed-row"><span class="cc-ed-cur">$</span><input class="cbo-inp cc-ed-inp" type="number" min="1" step="any" inputmode="decimal" id="cbid_'+i+'" placeholder="ex: 160" style="flex:1"><button class="save-btn cc-ed-go" id="cbidbtn_'+i+'">Aplicar</button></div>';
+    p.style.display='block';
+    var bi=document.getElementById('cbid_'+i), bb=document.getElementById('cbidbtn_'+i);
+    if(bb) bb.addEventListener('click', function(){ applyBidCap(i, { noConfirm:true }); });
+    if(bi){ bi.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); applyBidCap(i, { noConfirm:true }); } }); setTimeout(function(){ try{ bi.focus(); }catch(e){} }, 30); }
+  }
+  function ccEditName(i){
+    var c = cboData[i]; if(!c) return; var p = ccPanel(i); if(!p) return;
+    p.removeAttribute('data-mode');
+    p.innerHTML = '<div class="cc-ed-t">Renomear campanha</div>'
+      + '<div class="cc-ed-row"><input class="cbo-inp cc-ed-inp" type="text" maxlength="400" id="ccname_'+i+'" placeholder="Novo nome" style="flex:1"><button class="save-btn cc-ed-go" id="ccnamebtn_'+i+'">Salvar</button></div>';
+    p.style.display='block';
+    var bi=document.getElementById('ccname_'+i), bb=document.getElementById('ccnamebtn_'+i);
+    if(bi){ bi.value=c.name||''; setTimeout(function(){ try{ bi.focus(); bi.select(); }catch(e){} }, 30); }
+    var go=function(){ var nv=bi.value.trim(); if(!nv || nv===(c.name||'')){ p.style.display='none'; return; } _doRename(c,i,nv); };
+    if(bb) bb.addEventListener('click', go);
+    if(bi) bi.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } });
   }
 
   /* Renomeia a campanha no Meta (pedido do Emerson). Escreve name= via postForm. */
@@ -4664,14 +4763,14 @@ html,body{overscroll-behavior-y:none}
      (ate 50 operacoes por chamada HTTP -> 140 conjuntos = 3 chamadas, rapido e sem estourar rate limit).
      bid_amount serve as DUAS estrategias: LOWEST_COST_WITH_BID_CAP (Limite de lance) e COST_CAP (Meta de custo
      por resultado). NAO troca a estrategia — so ajusta o valor da que ja esta ativa. */
-  function applyBidCap(i) {
+  function applyBidCap(i, opts) {
     var camp = cboData[i];
     if (!camp) return;
     /* le do campo da LINHA (cbid_i) ou do painel de DETALHE (detBidInp) — a funcao serve os dois. */
     var inp = document.getElementById('cbid_' + i) || document.getElementById('detBidInp');
     if (!inp) return;
     var val = parseFloat(inp.value);
-    if (!(val > 0)) { alert('Digite um valor válido (US$).'); return; }
+    if (!(val > 0)) { notifyErr('Lance inválido', 'Digite o limite de lance em US$ (ex: 160).'); return; }
     var cents = Math.round(val * 100);
     var strat = (camp.bid_strategy || '').toUpperCase();
     var lbl = strat === 'COST_CAP' ? 'Meta de custo por resultado' : (strat === 'LOWEST_COST_WITH_BID_CAP' ? 'Limite de lance' : 'lance/custo');
@@ -4736,7 +4835,7 @@ html,body{overscroll-behavior-y:none}
       var actSets = (list || []).filter(isActiveSet);
       if (!actSets.length) { notifyErr('Sem conjunto ativo em "' + camp.name + '"', 'Não achei conjunto ativo. Recarregue as campanhas.'); restore(); return; }
       var total = actSets.length;
-      if (!confirm('Setar ' + lbl + ' $' + val + ' em TODOS os ' + total + ' conjunto(s) ativo(s) de "' + camp.name + '"?')) { restore(); return; }
+      if (!(opts && opts.noConfirm) && !confirm('Setar ' + lbl + ' $' + val + ' em TODOS os ' + total + ' conjunto(s) ativo(s) de "' + camp.name + '"?')) { restore(); return; }
       return batchApply(actSets.map(function(s){ return s.id; })).then(function(){ return round(0, total); }).then(function(res){
         syncDisplay(res.sets); /* SEMPRE atualiza o display com o valor REAL lido (convergiu ou nao) */
         if (res.okN >= res.total) {
@@ -5560,7 +5659,7 @@ html,body{overscroll-behavior-y:none}
     if (!camp) return;
     var dateInp = document.getElementById('cnewdate_'+i);
     var dateVal = dateInp ? dateInp.value : '';
-    if (!dateVal) { alert('Selecione uma data antes de aplicar.'); return; }
+    if (!dateVal) { notifyErr('Sem data', 'Selecione a nova data de término antes de aplicar.'); return; }
     /* ANTES -> DEPOIS p/ o historico de Orcamento (registra tbm a mudanca MANUAL de termino/diario). */
     var histEndOld = camp.stop_time ? ((typeof camp.stop_time === 'number' ? new Date(camp.stop_time * 1000) : new Date(camp.stop_time)).toISOString().split('T')[0]) : null;
     var histDailyOld = currentDailyOf(camp);
