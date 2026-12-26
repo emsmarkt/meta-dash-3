@@ -3357,6 +3357,10 @@ html,body{overscroll-behavior-y:none}
       var clicksNum = camp._linkClicks>0 ? camp._linkClicks.toLocaleString('pt-BR') : '---';
       var idTxt = '<span style="color:var(--ub-mut);font-size:11px">'+camp.id+'</span>';
       var bl = 'border-left:1px solid var(--ub-line)';
+      /* BID atual (maior lance dos conjuntos ATIVOS) p/ o editor de Lance embaixo do nome. */
+      var _actB = (camp._adsets||[]).filter(function(s){ return (s.effective_status||'').toUpperCase()==='ACTIVE'; });
+      var _bidsB = _actB.map(function(s){ return (s.bid_amount!=null && +s.bid_amount>0) ? +s.bid_amount : null; }).filter(function(v){ return v!=null; });
+      var _nbidCur = _bidsB.length ? ('<span style="color:#1f2328">atual $'+Math.round(Math.max.apply(null,_bidsB)/100)+'</span>') : '<span style="color:#656d76">sem bid cap</span>';
       return '<tr data-cbo="'+i+'" data-status="'+st.group+'" data-error="'+(st.isError?'1':'')+'" data-acct="'+String(camp._acctId||'').replace(/"/g,'')+'" data-name="'+camp.name.toLowerCase().replace(/"/g,'&quot;')+'">' +
         /* 1 Status (checkbox + badge + toggle) */
         /* 1 Campanha (nome + interruptor + status + histórico — tudo numa coluna) */
@@ -3374,6 +3378,8 @@ html,body{overscroll-behavior-y:none}
               : '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#9a6700;font-weight:700;margin-bottom:3px">&#128181; Di&aacute;rio desejado</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="ddn_'+i+'" type="number" min="1" step="any" placeholder="ex: 100" style="width:60px;padding:5px 6px" title="Diário desejado (US$) — ajusta a data de término"><button class="save-btn" id="ddnApply_'+i+'" style="padding:4px 9px;font-size:11px" title="Ajusta o término p/ bater esse diário">Aplicar</button></div><div id="ddnEnd_'+i+'" style="font-size:10px;color:#656d76;margin-top:3px"></div></div>'
             )
           )+
+          /* LANCE (BID) grudado no nome — aplica em todos os conjuntos ativos (mesma função da coluna/mobile). */
+          '<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--ub-line)"><div style="font-size:10px;color:#0969da;font-weight:700;margin-bottom:3px">&#127919; Lance (BID) '+_nbidCur+'</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span style="font-size:11px;color:#656d76">$</span><input class="cbo-inp" id="nbid_'+i+'" type="number" min="1" step="any" placeholder="ex: 160" style="width:60px;padding:5px 6px" title="Limite de lance (US$) — aplica em TODOS os conjuntos ativos"><button class="save-btn" id="nbidbtn_'+i+'" style="padding:4px 9px;font-size:11px" title="Aplicar em todos os conjuntos ativos">Aplicar</button></div></div>'+
         '</div></div></td>' +
         /* 3 Conta */
         '<td style="font-size:12px;color:#57606a;max-width:140px;overflow:hidden;text-overflow:ellipsis" title="'+acctName+'">'+acctName+'</td>' +
@@ -3463,6 +3469,11 @@ html,body{overscroll-behavior-y:none}
       if (bidBtn) bidBtn.addEventListener('click', function() { applyBidCap(i); });
       var bidRowInp = document.getElementById('cbid_'+i);
       if (bidRowInp) bidRowInp.addEventListener('keydown', function(e){ if (e.key === 'Enter') applyBidCap(i); });
+      /* editor de BID embaixo do nome (nbid_i) — ids próprios p/ não colidir com a coluna cbid_i. */
+      var nbidBtn = document.getElementById('nbidbtn_'+i);
+      if (nbidBtn) nbidBtn.addEventListener('click', function() { applyBidCap(i, { inpId:'nbid_'+i, btnId:'nbidbtn_'+i }); });
+      var nbidInp = document.getElementById('nbid_'+i);
+      if (nbidInp) nbidInp.addEventListener('keydown', function(e){ if (e.key === 'Enter') applyBidCap(i, { inpId:'nbid_'+i, btnId:'nbidbtn_'+i }); });
       var limitNowBtn = document.getElementById('climitnow_'+i);
       if (limitNowBtn) limitNowBtn.addEventListener('click', function() { limitSpendNow(i); });
       var spendBtn = document.getElementById('cspendbtn_'+i);
@@ -4777,15 +4788,15 @@ html,body{overscroll-behavior-y:none}
   function applyBidCap(i, opts) {
     var camp = cboData[i];
     if (!camp) return;
-    /* le do campo da LINHA (cbid_i) ou do painel de DETALHE (detBidInp) — a funcao serve os dois. */
-    var inp = document.getElementById('cbid_' + i) || document.getElementById('detBidInp');
+    /* le do campo passado em opts (editor embaixo do nome: nbid_i), ou da COLUNA (cbid_i), ou do DETALHE (detBidInp). */
+    var inp = (opts && opts.inpId && document.getElementById(opts.inpId)) || document.getElementById('cbid_' + i) || document.getElementById('detBidInp');
     if (!inp) return;
     var val = parseFloat(inp.value);
     if (!(val > 0)) { notifyErr('Lance inválido', 'Digite o limite de lance em US$ (ex: 160).'); return; }
     var cents = Math.round(val * 100);
     var strat = (camp.bid_strategy || '').toUpperCase();
     var lbl = strat === 'COST_CAP' ? 'Meta de custo por resultado' : (strat === 'LOWEST_COST_WITH_BID_CAP' ? 'Limite de lance' : 'lance/custo');
-    var btn = document.getElementById('cbidbtn_' + i) || document.getElementById('detBidSave');
+    var btn = (opts && opts.btnId && document.getElementById(opts.btnId)) || document.getElementById('cbidbtn_' + i) || document.getElementById('detBidSave');
     var btnLabel = btn ? btn.innerHTML : 'Aplicar';
     var restore = function(){ if (btn) { btn.disabled = false; btn.innerHTML = btnLabel; } };
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
